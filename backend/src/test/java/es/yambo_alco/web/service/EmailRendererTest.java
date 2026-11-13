@@ -24,6 +24,13 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class EmailRendererTest {
     @Test
+    void automaticSubjectsSupportBothSyntaxesAndNestedValuesInOnePass() {
+        String subject = renderer.renderSubject("order-confirmed", "Hola ${userName} / {{nombre}} / ${person.email}",
+                Map.of("userName", "Ana {{nombre}}", "person", Map.of("email", "ana@example.com")));
+        assertEquals("Hola Ana {{nombre}} / Ana {{nombre}} / ana@example.com", subject);
+    }
+
+    @Test
     void envelopeRendersSavedVariablesAndSanitizesTheFinalHeader() {
         var header = es.yambo_alco.web.model.EmailCommonElement.builder().key("header").html("<h2 th:text='${organizationName}'>Marca</h2>").build();
         when(emailCommonElementRepository.findByKey("header")).thenReturn(java.util.Optional.of(header));

@@ -32,6 +32,7 @@ try{
  browser=await playwright.chromium.launch({headless:true,...(await fs.stat(cached).catch(()=>null)?{executablePath:cached}:{})});
  const page=await browser.newPage({viewport:{width:1600,height:1100}});const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.route('**/api/**',route=>{const url=new URL(route.request().url());let body=[];if(url.pathname==='/api/email-templates')body=templates;else if(url.pathname==='/api/email-common-elements')body=common;else if(url.pathname==='/api/projects')body={content:[]};else if(url.pathname.match(/\/email-templates\/([^/]+)\/preview$/))body={html:serverPreviews[url.pathname.split('/')[3]]};return route.fulfill({json:body});});
+ await page.route('https://yambo.example/logo.png', async route => route.fulfill({contentType:'image/png',body:await fs.readFile(path.join(root,'public/logo.png'))}));
  await page.goto('http://127.0.0.1:5292/');
  await page.waitForFunction(()=>getComputedStyle(document.querySelector('main')).paddingTop !== '0px');
  await page.getByTitle('Miniatura de Pago confirmado').waitFor();
@@ -122,6 +123,23 @@ try{
  await editor.getByRole('button',{name:'Centrar',exact:true}).click();
  assert.equal(await editor.getByRole('button',{name:'Centrar',exact:true}).getAttribute('aria-pressed'),'true');
  await page.screenshot({path:path.join(output,'20-diseno-medidas-colores.png')});
+ await editor.getByRole('tab',{name:'Insertar',exact:true}).click();
+ await editor.getByRole('button',{name:/^Bloques/}).click();
+ await editor.getByRole('button',{name:/Imagen con texto alternativo/}).click();
+ await editor.getByRole('tab',{name:'Contenido',exact:true}).click();
+ await editor.getByLabel('URL de imagen',{exact:true}).fill('https://yambo.example/logo.png');
+ await editor.getByRole('button',{name:'Adaptable',exact:true}).click();
+ await editor.getByRole('spinbutton',{name:'Ancho adaptable',exact:true}).fill('75');
+ await editor.getByLabel('Unidad de Ancho adaptable',{exact:true}).selectOption('%');
+ await editor.getByLabel('Subir imagen: URL de imagen',{exact:true}).waitFor({state:'attached'});
+ await page.screenshot({path:path.join(output,'21-imagen-adaptable.png')});
+ await page.route('**/api/email-templates/order-confirmed', route => route.fulfill({status:503,json:{message:'Servidor no disponible'}}));
+ await editor.getByRole('button',{name:'Guardar cambios',exact:true}).click();
+ await editor.getByRole('alert').filter({hasText:'No se han guardado los cambios.'}).waitFor();
+ assert((await editor.innerText()).includes('Sin guardar'),'A failed save must retain the unsaved state');
+ await page.screenshot({path:path.join(output,'22-guardado-fallido.png')});
+
+
 
  await editor.getByRole('button',{name:'Minimizar editor',exact:true}).click();
  await page.getByRole('button',{name:'Cancelar',exact:true}).click();
@@ -154,6 +172,6 @@ try{
  await campaign.getByRole('searchbox').count().catch(()=>0);
  await campaign.getByPlaceholder('Buscar bloques o variables…').fill('destinatario');
  await page.screenshot({path:path.join(output,'11-destinatario-estructura.png'),fullPage:true});
- assert.deepEqual(errors,[]);await fs.writeFile(path.join(output,'report.json'),JSON.stringify({fixture:'Real order-confirmed.html; API and permissions simulated',checks:['shared management tab','campaign and automatic email sections in the library','editable header, original six content blocks and editable footer','product fragment visible','insert shared block','edit header title per instance','preview gallery and search','enlarged accessible preview','starter component and variables','campaign recipient variables','insert recipient in subject and body','editable header values on the web','restore all confirmation','website campaign starter gallery','native numeric sample input','color picker and hexadecimal input','native datetime input','component instance color and date controls','design measurements with units and accessible alignment'],errors},null,2));
+ assert.deepEqual(errors,[]);await fs.writeFile(path.join(output,'report.json'),JSON.stringify({fixture:'Real order-confirmed.html; API and permissions simulated',checks:['shared management tab','campaign and automatic email sections in the library','editable header, original six content blocks and editable footer','product fragment visible','insert shared block','edit header title per instance','preview gallery and search','enlarged accessible preview','starter component and variables','campaign recipient variables','insert recipient in subject and body','editable header values on the web','restore all confirmation','website campaign starter gallery','native numeric sample input','color picker and hexadecimal input','native datetime input','component instance color and date controls','design measurements with units and accessible alignment','responsive image input and upload hook','failed save retains unsaved state'],errors},null,2));
  console.log('Visual review passed:',output);
 }finally{if(browser)await browser.close();await server.close();}

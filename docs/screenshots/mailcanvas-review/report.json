@@ -19,7 +19,9 @@
     "color picker and hexadecimal input",
     "native datetime input",
     "component instance color and date controls",
-    "design measurements with units and accessible alignment"
+    "design measurements with units and accessible alignment",
+    "responsive image input and upload hook",
+    "failed save retains unsaved state"
   ],
   "errors": []
 }

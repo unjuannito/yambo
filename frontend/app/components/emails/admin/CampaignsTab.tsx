@@ -40,6 +40,7 @@ interface CampaignsTabProps {
   previewingCamp: boolean;
   recipients: CampaignRecipientSummary | null;
   sendTarget: CampaignView | null;
+  recipientError: string | null;
   deleteTarget: CampaignView | null;
   busyDialog: boolean;
   onNew: (starter?: CampaignStarter) => void;
@@ -238,6 +239,7 @@ export function CampaignsTab(p: CampaignsTabProps) {
             </h2>
           </div>
           <CampaignEditor
+            isNew
             form={p.campForm}
             setForm={p.setCampForm}
             projects={p.projects}
@@ -262,14 +264,18 @@ export function CampaignsTab(p: CampaignsTabProps) {
         isOpen={!!p.sendTarget}
         onClose={p.onSendClose}
         onConfirm={p.onSendConfirm}
+        confirmDisabled={
+          !p.recipients || p.recipients.count < 1 || !!p.recipientError
+        }
         title={t("emails.sendTitle")}
         message={
-          p.recipients
+          p.recipientError ??
+          (p.recipients
             ? t("emails.sendMsg", {
                 subject: p.sendTarget?.subject ?? "",
                 count: p.recipients.count,
               })
-            : t("emails.loading")
+            : t("emails.loading"))
         }
         confirmLabel={t("emails.send")}
         variant="warning"

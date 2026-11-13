@@ -16,7 +16,7 @@ Con permiso `email_common:read`, el adaptador consulta `/api/email-common-elemen
 
 La navegación del editor muestra la carga y los errores, también maximizado. Si falla la consulta se puede seguir editando y reintentar la carga. Sin permiso no se realiza la petición. Las respuestas de editores desmontados se ignoran.
 
-Los componentes insertados incluyen su HTML de respaldo. El backend actual renderiza el HTML guardado; editar una definición común no actualiza por sí solo todos los correos previamente guardados. La biblioteca del editor puede resolver las definiciones actuales durante la edición, pero no existe una resolución global de referencias en el envío del backend.
+Los componentes insertados incluyen su HTML de respaldo. El backend resuelve las referencias a la definición actual al previsualizar y enviar correos automáticos y comunicados. Editar una definición común actualiza los envíos futuros de los correos que la referencian. Se conservan los enlaces `th:with`, estilos y personalizaciones de cada instancia. Si se elimina una definición se usa su HTML de respaldo; las referencias cíclicas y la profundidad de expansión están limitadas.
 
 ## Vista previa y guardado
 
@@ -140,3 +140,20 @@ El adaptador actualiza los esquemas antiguos de `automatic-header` y `automatic-
 ## Versión del paquete
 
 La integración usa `mailcanvas@1.0.1`, instalado desde el registro npm y fijado en `frontend/package.json` y `frontend/package-lock.json`. La versión incluye controles tipados para propiedades de componentes, selectores de color y medidas con unidades en Diseño. Para reproducir la instalación, ejecuta `npm ci` en `frontend`; no hace falta copiar el build local del editor.
+
+
+## Fiabilidad de edición y envío
+
+El editor espera el resultado asíncrono de guardar: un rechazo o un resultado `false` conserva el estado pendiente y muestra el error. Editar mientras hay una petición en curso no marca esos cambios nuevos como guardados. Los callbacks de Yambo devuelven `false` ante validación o error del servidor.
+
+La confirmación de envío de comunicados permanece deshabilitada hasta que se comprueban los destinatarios y hay al menos uno. Un fallo de consulta se muestra como error, no como cero destinatarios. Las respuestas de diálogos cerrados o sustituidos se ignoran.
+
+Los asuntos automáticos aceptan tanto `${variable}` como `{{token}}`, con sustitución en una sola pasada. Un asunto personalizado se aplica aunque el cuerpo use la plantilla original. Los diálogos de confirmación incluyen nombre y descripción accesibles, foco contenido, Escape y devolución del foco al control de apertura.
+
+El bloque Imagen admite subida a `/files`, URL manual, aviso de imagen fallida y anchura adaptable con unidades. mailcanvas delega el almacenamiento al callback `onUploadImage`; Yambo usa su servicio de archivos existente.
+
+
+El estado pendiente también contempla cambios del formulario: asunto, valores de cabecera y audiencia. No depende únicamente de tocar el HTML del lienzo. Los controles de imagen separan origen, miniatura y tamaño; Original/Fijo/Adaptable muestran una sola medida principal, con los límites adicionales plegados. Las capturas `21-imagen-adaptable.png` y `22-guardado-fallido.png` recogen el panel y el estado tras un error simulado de guardado.
+
+
+La actualización del código para estas correcciones está preparada para `mailcanvas@1.0.2`. La publicación de esa versión y el cambio de la dependencia del registro quedan pendientes de autorización; las verificaciones de desarrollo se han ejecutado con su build local. El lockfile conserva por ahora la última versión publicada, `1.0.1`.

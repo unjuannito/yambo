@@ -179,8 +179,12 @@ public class EmailTemplateService {
         boolean hasCustomSubject = trimmedSubject != null && !trimmedSubject.isBlank();
         String trimmedBody = body == null ? null : body.trim();
         String html = renderPreviewDocument(key, def, trimmedBody, variables);
+        Map<String, Object> subjectVariables = new HashMap<>(def.sampleVariables());
+        subjectVariables.putAll(emailRenderer.brandVariables());
+        subjectVariables.putAll(variables == null ? settingsService.getEmailVariables(key)
+                : SettingsService.validateEmailVariables(variables));
         String subjectOut = hasCustomSubject
-                ? emailRenderer.renderSubject(key, trimmedSubject, def.sampleVariables())
+                ? emailRenderer.renderSubject(key, trimmedSubject, subjectVariables)
                 : (trimmedBody == null || trimmedBody.isBlank()
                         ? "[Prueba] " + def.displayName()
                         : "[" + def.displayName() + "]");

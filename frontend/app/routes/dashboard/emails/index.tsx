@@ -147,7 +147,7 @@ export default function EmailsAdmin() {
   };
 
   const handleSaveTpl = async () => {
-    if (!editingKey) return;
+    if (!editingKey) return false;
     try {
       setSavingTpl(true);
       await emailTemplateService.save(editingKey, {
@@ -158,8 +158,10 @@ export default function EmailsAdmin() {
       toast.success(t("emails.saved"));
       closeTpl();
       setTplRefresh((k) => k + 1);
+      return true;
     } catch (err) {
       toast.error(getErrorMessage(err, t("emails.saveError")));
+      return false;
     } finally {
       setSavingTpl(false);
     }
@@ -250,6 +252,8 @@ export default function EmailsAdmin() {
   const [recipients, setRecipients] = useState<CampaignRecipientSummary | null>(
     null,
   );
+  const recipientRequest = useRef(0);
+  const [recipientError, setRecipientError] = useState<string | null>(null);
   const [sendTarget, setSendTarget] = useState<CampaignView | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CampaignView | null>(null);
   const [busyDialog, setBusyDialog] = useState(false);
@@ -386,7 +390,7 @@ export default function EmailsAdmin() {
   const handleSaveCamp = async () => {
     if (!campForm.subject.trim()) {
       toast.error(t("emails.subjectRequired"));
-      return;
+      return false;
     }
     try {
       setSavingCamp(true);
@@ -411,8 +415,10 @@ export default function EmailsAdmin() {
       toast.success(t("emails.saved"));
       closeCamp();
       setCampRefresh((k) => k + 1);
+      return true;
     } catch (err) {
       toast.error(getErrorMessage(err, t("emails.saveError")));
+      return false;
     } finally {
       setSavingCamp(false);
     }
@@ -435,30 +441,50 @@ export default function EmailsAdmin() {
     }
   };
 
+  const closeSendDialog = () => {
+    recipientRequest.current++;
+    setSendTarget(null);
+    setRecipients(null);
+    setRecipientError(null);
+  };
   const openSendDialog = async (c: CampaignView) => {
+    const request = ++recipientRequest.current;
     setSendTarget(c);
     setRecipients(null);
+    setRecipientError(null);
     try {
-      const r = await campaignService.previewRecipients(c.id);
-      setRecipients(r);
-    } catch {
-      setRecipients({ count: 0, names: [], emails: [] });
+      const result = await campaignService.previewRecipients(c.id);
+      if (request === recipientRequest.current) setRecipients(result);
+    } catch (error) {
+      if (request === recipientRequest.current)
+        setRecipientError(
+          getErrorMessage(
+            error,
+            "No se pudieron comprobar los destinatarios. Cierra e inténtalo de nuevo.",
+          ),
+        );
     }
   };
 
   const handleSendConfirm = async () => {
-    if (!sendTarget) return;
+    if (
+      !sendTarget ||
+      !recipients ||
+      recipients.count < 1 ||
+      recipientError ||
+      busyDialog
+    )
+      return;
     try {
       setBusyDialog(true);
-      const r = await campaignService.send(sendTarget.id);
+      const result = await campaignService.send(sendTarget.id);
       toast.success(
-        t("emails.sent", { count: r?.count ?? recipients?.count ?? 0 }),
+        t("emails.sent", { count: result?.count ?? recipients.count }),
       );
-      setSendTarget(null);
-      setRecipients(null);
-      setCampRefresh((k) => k + 1);
-    } catch (err) {
-      toast.error(getErrorMessage(err, t("emails.sendError")));
+      closeSendDialog();
+      setCampRefresh((value) => value + 1);
+    } catch (error) {
+      toast.error(getErrorMessage(error, t("emails.sendError")));
     } finally {
       setBusyDialog(false);
     }
@@ -584,7 +610,7 @@ export default function EmailsAdmin() {
   };
 
   const handleSaveCommon = async () => {
-    if (!editingCommonKey) return;
+    if (!editingCommonKey) return false;
     try {
       setSavingCommon(true);
       if (editingCommonKey === "new") {
@@ -601,8 +627,10 @@ export default function EmailsAdmin() {
       toast.success(t("emails.saved"));
       closeCommon();
       setCommonRefresh((k) => k + 1);
+      return true;
     } catch (err) {
       toast.error(getErrorMessage(err, t("emails.saveError")));
+      return false;
     } finally {
       setSavingCommon(false);
     }
@@ -794,6 +822,7 @@ export default function EmailsAdmin() {
           previewingCamp={previewingCamp}
           recipients={recipients}
           sendTarget={sendTarget}
+          recipientError={recipientError}
           deleteTarget={deleteTarget}
           busyDialog={busyDialog}
           onNew={openNewCampaign}
@@ -803,10 +832,7 @@ export default function EmailsAdmin() {
           onPreview={handlePreviewCamp}
           onSendOpen={openSendDialog}
           onSendConfirm={handleSendConfirm}
-          onSendClose={() => {
-            setSendTarget(null);
-            setRecipients(null);
-          }}
+          onSendClose={closeSendDialog}
           onDeleteOpen={(c) => setDeleteTarget(c)}
           onDeleteConfirm={handleDeleteConfirm}
           onDeleteClose={() => setDeleteTarget(null)}

@@ -116,11 +116,14 @@ public class HtmlMailService implements MailService {
                         + "se usa la plantilla por defecto para este envío", key);
             }
 
+            boolean hasSubjectOverride = override != null && override.getSubject() != null
+                    && !override.getSubject().isBlank() && emailRenderer != null;
+            helper.setSubject(hasSubjectOverride
+                    ? emailRenderer.renderSubject(key, override.getSubject(), allVars) : subject);
             String htmlContent;
             if (renderedContent != null) {
                 // Override rendered fine (Thymeleaf succeeded, or it never used it).
-                helper.setSubject(override.getSubject() != null && !override.getSubject().isBlank()
-                        ? emailRenderer.renderSubject(key, override.getSubject(), allVars) : subject);
+
                 Context baseContext = new Context();
                 allVars.forEach(baseContext::setVariable);
                 baseContext.setVariable("contentHtml", renderedContent);
@@ -131,7 +134,6 @@ public class HtmlMailService implements MailService {
                 // No override, or its Thymeleaf body failed/timed out: never send a
                 // personalization that rendered half-broken (e.g. a password reset
                 // with no link) — fall back to the known-good built-in template.
-                helper.setSubject(subject);
                 Context context = new Context();
                 allVars.forEach(context::setVariable);
                 htmlContent = templateEngine.process(templateName, context);

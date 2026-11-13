@@ -111,7 +111,7 @@ public class EmailRenderer {
         // 0) modo Thymeleaf (issue #123, Part 2): si el admin escribió th:each/th:if/
         //    ${variable}, se procesa con el motor aislado antes de sanear; si falla o
         //    agota el tiempo, no hay nada seguro que enviar de esta personalización.
-        String body = bodyHtml;
+        String body = new EmailComponentResolver(emailCommonElementRepository).resolve(bodyHtml);
         if (ThymeleafEmailEngine.isThymeleafMode(body)) {
             String rendered = thymeleafEmailEngine.renderOrFallback(body, varNameValues);
             if (rendered == null) {
@@ -150,7 +150,10 @@ public class EmailRenderer {
         if (subject == null) {
             return subject;
         }
-        return HtmlInliner.resolveTokens(subject, tokenValues(EmailTemplateCatalog.byKey(key), varNameValues)).trim();
+        Map<String, Object> values = new LinkedHashMap<>();
+        if (varNameValues != null) values.putAll(varNameValues);
+        values.putAll(tokenValues(EmailTemplateCatalog.byKey(key), varNameValues));
+        return CampaignPlaceholders.replace(subject, values).replaceAll("[\\r\\n]+", " ").trim();
     }
 
     // ── Sanitización compartida (comunicados) ─────────────────────────────
@@ -226,7 +229,8 @@ public class EmailRenderer {
     }
 
     public String renderCampaignBody(String bodyHtml, Map<String, Object> variables) {
-        String body = CampaignPlaceholders.resolveHtml(bodyHtml, variables);
+        String linked = new EmailComponentResolver(emailCommonElementRepository).resolve(bodyHtml);
+        String body = CampaignPlaceholders.resolveHtml(linked, variables);
         if (ThymeleafEmailEngine.isThymeleafMode(body)) {
             String rendered = thymeleafEmailEngine.renderOrFallback(body, variables);
             body = rendered != null ? rendered : EmailHtmlSanitizer.stripThymeleafAttributes(body);
@@ -361,7 +365,8 @@ public class EmailRenderer {
         variables.put("organizationName", orgName); variables.put("organizacion", orgName);
         variables.put("preferencesUrl", prefsUrl); variables.put("enlace_preferencias", prefsUrl);
         variables.put("dominio", settingsService.getDomain());
-        String rendered = CampaignPlaceholders.resolveHtml(template, variables);
+        String linked = new EmailComponentResolver(emailCommonElementRepository).resolve(template);
+        String rendered = CampaignPlaceholders.resolveHtml(linked, variables);
         if (ThymeleafEmailEngine.isThymeleafMode(rendered)) {
             String result = thymeleafEmailEngine.renderOrFallback(rendered, variables);
             rendered = result != null ? result : EmailHtmlSanitizer.stripThymeleafAttributes(rendered);

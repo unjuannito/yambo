@@ -1,3 +1,4 @@
+import { fileService } from "~/services/fileService";
 import type { EmailEditorProps } from "mailcanvas";
 import "mailcanvas/style.css";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -110,6 +111,13 @@ export function YamboEmailEditor({
         <Suspense fallback={fallback}>
           <EmailEditor
             {...props}
+            onUploadImage={
+              props.onUploadImage ??
+              (async (file) => {
+                const uploaded = await fileService.upload(file);
+                return new URL(uploaded.url, window.location.origin).href;
+              })
+            }
             value={editorValue}
             onChange={changeContent}
             templateKey={fullDocument ? "" : props.templateKey}

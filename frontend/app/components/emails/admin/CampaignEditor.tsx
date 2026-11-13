@@ -16,6 +16,7 @@ import type { CampaignForm } from "./emailAdminTypes";
 import { AUDIENCE_TYPES, selectClass } from "./emailAdminTypes";
 
 interface CampaignEditorProps {
+  isNew?: boolean;
   form: CampaignForm;
   setForm: React.Dispatch<React.SetStateAction<CampaignForm>>;
   projects: Project[];
@@ -34,6 +35,7 @@ interface CampaignEditorProps {
 }
 
 export function CampaignEditor(p: CampaignEditorProps) {
+  const initialForm = useRef(p.form);
   const tokens = useCampaignVariables();
   const { t } = p;
   const subjectInput = useRef<HTMLInputElement>(null);
@@ -251,6 +253,10 @@ export function CampaignEditor(p: CampaignEditorProps) {
             muestra la última versión guardada.
           </p>
           <YamboEmailEditor
+            dirty={
+              !!p.isNew ||
+              JSON.stringify(p.form) !== JSON.stringify(initialForm.current)
+            }
             value={f.body}
             onChange={(v) => set((s) => ({ ...s, body: v }))}
             tokens={tokens}

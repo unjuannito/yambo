@@ -9,6 +9,8 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   getById: vi.fn(),
+  previewRecipients: vi.fn(),
+  sendCampaign: vi.fn(),
   listCommon: vi.fn(),
   createCommon: vi.fn(),
   updateCommon: vi.fn(),
@@ -80,6 +82,8 @@ vi.mock("~/services/campaignService", () => ({
     ],
     getById: state.getById,
     variables: async () => [],
+    previewRecipients: state.previewRecipients,
+    send: state.sendCampaign,
   },
 }));
 vi.mock("~/services/projectService", () => ({
@@ -105,6 +109,12 @@ import EmailsAdmin from "./index";
 describe("email administration integration", () => {
   beforeEach(() => {
     state.commonOnly = false;
+    state.previewRecipients.mockReset().mockResolvedValue({
+      count: 1,
+      names: ["Ana"],
+      emails: ["ana@example.com"],
+    });
+    state.sendCampaign.mockReset().mockResolvedValue({ count: 1 });
     state.toastError.mockClear();
     state.saveTemplate.mockReset().mockResolvedValue({});
     state.resetTemplates.mockReset().mockResolvedValue([]);
@@ -128,6 +138,75 @@ describe("email administration integration", () => {
     state.resetCommon
       .mockReset()
       .mockResolvedValue({ html: "<h1>Cabecera restaurada</h1>" });
+  });
+  it("blocks campaign delivery until its audience is loaded", async () => {
+    let finish!: (value: unknown) => void;
+    state.previewRecipients.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    render(<EmailsAdmin />);
+    fireEvent.click(screen.getByRole("button", { name: "Comunicados" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Enviar" }));
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByRole("button", { name: "Enviar" }),
+    ).toBeDisabled();
+    await act(async () =>
+      finish({ count: 1, names: ["Ana"], emails: ["ana@example.com"] }),
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Enviar" }));
+    await waitFor(() =>
+      expect(state.sendCampaign).toHaveBeenCalledWith("draft"),
+    );
+  });
+  it("ignores recipient responses from a previously closed confirmation", async () => {
+    const responses: Array<(value: unknown) => void> = [];
+    state.previewRecipients.mockImplementation(
+      () => new Promise((resolve) => responses.push(resolve)),
+    );
+    render(<EmailsAdmin />);
+    fireEvent.click(screen.getByRole("button", { name: "Comunicados" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Enviar" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Cancelar",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    await act(async () =>
+      responses[0]({ count: 3, names: ["Anterior"], emails: [] }),
+    );
+    expect(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Enviar",
+      }),
+    ).toBeDisabled();
+    await act(async () => responses[1]({ count: 0, names: [], emails: [] }));
+    expect(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Enviar",
+      }),
+    ).toBeDisabled();
+    expect(state.sendCampaign).not.toHaveBeenCalled();
+  });
+  it("shows recipient lookup failures and never enables sending", async () => {
+    state.previewRecipients.mockRejectedValue(
+      new Error("No se pudieron comprobar los destinatarios"),
+    );
+    render(<EmailsAdmin />);
+    fireEvent.click(screen.getByRole("button", { name: "Comunicados" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Enviar" }));
+    const dialog = screen.getByRole("dialog");
+    await within(dialog).findByText(
+      "No se pudieron comprobar los destinatarios",
+    );
+    expect(
+      within(dialog).getByRole("button", { name: "Enviar" }),
+    ).toBeDisabled();
+    expect(state.sendCampaign).not.toHaveBeenCalled();
   });
   it("starts an editable campaign from a website-related template without sending it", async () => {
     render(<EmailsAdmin />);

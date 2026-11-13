@@ -236,6 +236,20 @@ export function TemplatesTab(p: TemplatesTabProps) {
                         {t("emails.body")}
                       </label>
                       <YamboEmailEditor
+                        dirty={
+                          p.tplForm.subject !== (tpl.subject ?? "") ||
+                          p.tplForm.body !== (tpl.body ?? "") ||
+                          [
+                            ...new Set([
+                              ...Object.keys(p.tplForm.variableOverrides),
+                              ...Object.keys(tpl.variableOverrides ?? {}),
+                            ]),
+                          ].some(
+                            (key) =>
+                              p.tplForm.variableOverrides[key] !==
+                              tpl.variableOverrides?.[key],
+                          )
+                        }
                         maximized={editorMaximized}
                         onMaximizedChange={setEditorMaximized}
                         navigation={
