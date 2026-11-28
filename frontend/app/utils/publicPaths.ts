@@ -15,3 +15,8 @@ export function projectPath(project: Addressable): string {
 export function activityPath(activity: Addressable): string {
     return `/actividades/${activity.slug || activity.id}`;
 }
+
+/** Las subvenciones no tienen slug: su URL estable es el id. */
+export function subsidyPath(subsidy: { id: string }): string {
+    return `/subvenciones/${subsidy.id}`;
+}

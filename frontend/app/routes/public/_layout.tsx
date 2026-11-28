@@ -33,6 +33,7 @@ export default function Layout() {
             <nav className="space-y-2">
               {[
                 { label: t('public.footerProjects'), href: "/proyectos" },
+                { label: t('public.footerSubsidies'), href: "/subvenciones" },
                 { label: t('public.footerActivities'), href: "/actividades" },
                 { label: t('public.footerStaff'), href: "/equipo" },
                 { label: t('public.footerContact'), href: "/contacto" },

@@ -36,9 +36,37 @@ class SubsidyPostgresTest {
         migration.setChangeLog("classpath:db/changelog/changes/104-subsidies.xml");
         migration.afterPropertiesSet();
 
-        var service = new SubsidyService(new NamedParameterJdbcTemplate(ds));
+        migration.setChangeLog("classpath:db/changelog/changes/105-subsidy-logos.xml");
+        migration.afterPropertiesSet();
+
+        var named = new NamedParameterJdbcTemplate(ds);
+        var logoService = new SubsidyLogoService(named);
+        var bytes = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_ARGB), "png", bytes);
+        var png = new org.springframework.mock.web.MockMultipartFile("file", "logo.png", "image/png", bytes.toByteArray());
+        var a = logoService.upload(png, " Ayuntamiento ");
+        var b = logoService.upload(png, "Imagina");
+        assertThat(logoService.list()).containsExactlyInAnyOrder(a, b);
+        assertThat(a.alt()).isEqualTo("Ayuntamiento");
+        assertThat(logoService.image(a.id())).isEqualTo(bytes.toByteArray());
+        var invalid = new org.springframework.mock.web.MockMultipartFile("file", "logo.png", "image/png", new byte[]{1, 2});
+        assertThatThrownBy(() -> logoService.upload(invalid, "Inválido"))
+                .isInstanceOf(es.yambo_alco.web.exception.BadRequestException.class);
+
+        var service = new SubsidyService(named);
         var old = tx.execute(status -> service.create(input(2025, SubsidyStatus.PUBLISHED)));
-        var current = tx.execute(status -> service.create(input(2026, SubsidyStatus.PUBLISHED)));
+        var base = input(2026, SubsidyStatus.PUBLISHED);
+        var placements = java.util.Map.of(
+                "archive", new SubsidyPlacement(false, java.util.List.of(b.id(), a.id())),
+                "home", new SubsidyPlacement(true, java.util.List.of(a.id())),
+                "project:BARRIO01", new SubsidyPlacement(false, java.util.List.of()));
+        var current = tx.execute(status -> service.create(new SubsidyInput(base.title(), base.year(), base.funder(),
+                base.amount(), base.description(), base.status(), base.projectIds(), placements)));
+        assertThat(service.getPublished(current.id()).placements()).containsEntry("archive",
+                new SubsidyPlacement(true, java.util.List.of(b.id(), a.id())));
+        assertThat(current.placements()).containsEntry("project:BARRIO01", placements.get("project:BARRIO01"));
+        assertThat(current.logos()).containsExactlyInAnyOrder(a, b);
+        assertThat(service.getPublished(old.id()).placements()).isEmpty();
         var draft = tx.execute(status -> service.create(input(2026, SubsidyStatus.DRAFT)));
         assertThat(service.listPublished(null)).extracting(SubsidyView::id)
                 .containsExactly(current.id(), old.id());

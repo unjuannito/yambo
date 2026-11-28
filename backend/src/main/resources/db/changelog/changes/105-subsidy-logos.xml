@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+    <changeSet id="105-subsidy-logos" author="yambo">
+        <sql>
+            CREATE TABLE subsidy_logo (
+                id uuid PRIMARY KEY,
+                alt varchar(160) NOT NULL,
+                image bytea NOT NULL,
+                created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            ALTER TABLE subsidy ADD COLUMN placements jsonb NOT NULL DEFAULT '{}';
+        </sql>
+        <rollback>
+            <dropColumn tableName="subsidy" columnName="placements"/>
+            <dropTable tableName="subsidy_logo"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
