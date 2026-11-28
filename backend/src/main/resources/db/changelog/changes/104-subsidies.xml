@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+    <changeSet id="104-subsidies" author="yambo">
+        <sql>
+            CREATE TABLE subsidy (
+                id uuid PRIMARY KEY,
+                title varchar(200) NOT NULL,
+                award_year integer NOT NULL CHECK (award_year BETWEEN 1900 AND 9999),
+                funder varchar(200) NOT NULL,
+                amount numeric(14, 2) NOT NULL CHECK (amount > 0),
+                description text NOT NULL,
+                status varchar(16) NOT NULL CHECK (status IN ('DRAFT', 'PUBLISHED', 'WITHDRAWN')),
+                created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE INDEX idx_subsidy_status_year ON subsidy (status, award_year DESC);
+            CREATE TABLE subsidy_project (
+                subsidy_id uuid NOT NULL REFERENCES subsidy(id) ON DELETE CASCADE,
+                project_id char(8) NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+                PRIMARY KEY (subsidy_id, project_id)
+            );
+            CREATE INDEX idx_subsidy_project_project ON subsidy_project (project_id);
+        </sql>
+        <rollback>
+            <dropTable tableName="subsidy_project"/>
+            <dropTable tableName="subsidy"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
