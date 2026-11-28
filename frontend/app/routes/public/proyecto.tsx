@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { redirect, useLoaderData } from "react-router";
 import { useTranslation } from "react-i18next";
-import { getProjectDetail } from "~/services/publicService.server";
+import SubsidyCard from "~/components/public/SubsidyCard";
+import { projectPlacementKey, subsidiesForProject } from "~/services/subsidyService";
+import { getProjectDetail, getPublicSubsidies } from "~/services/publicService.server";
 import type { ProjectDetail, StaffMember, ProjectGroupDetail } from "~/services/publicService";
 import StaffCard from "~/components/StaffCard";
 import { projectColor } from "~/utils/projectColor";
@@ -26,7 +28,8 @@ export async function loader({ params }: Route.LoaderArgs) {
   if (project.slug && params.projectId !== project.slug) {
     throw redirect(projectPath(project), 301);
   }
-  return { project, siteUrl: getSiteUrl() };
+  const subsidies = await getPublicSubsidies().catch(() => []);
+  return { project, subsidies: subsidiesForProject(subsidies, project.id), siteUrl: getSiteUrl() };
 }
 
 export function meta({ data }: Route.MetaArgs) {
@@ -72,7 +75,7 @@ function getProjectRole(member: StaffMember, projectName: string): 'COORDINATOR'
 
 export default function Proyecto() {
   const { t } = useTranslation();
-  const { project } = useLoaderData<typeof loader>();
+  const { project, subsidies } = useLoaderData<typeof loader>();
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [searchText, setSearchText] = useState("");
 
@@ -155,6 +158,19 @@ export default function Proyecto() {
             <p className="text-gray-500 text-lg max-w-3xl text-justify whitespace-pre-line">{project.description}</p>
           )}
         </div>
+
+        {subsidies.length > 0 && (
+          <section className="mb-10" aria-labelledby="project-subsidies-heading">
+            <h2 id="project-subsidies-heading" className="mb-4 font-display text-2xl font-bold text-yambo-black">
+              {t("public.projectSubsidies")}
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {subsidies.map((subsidy) => (
+                <SubsidyCard key={subsidy.id} subsidy={subsidy} placementKey={projectPlacementKey(project.id)} />
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Project image */}
         {project.image && (

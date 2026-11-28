@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import Hero from "~/components/home/Hero";
 import AboutUs from "~/components/home/AboutUs";
 import FeaturedProjects from "~/components/home/FeaturedProjects";
+import SubsidyCard from "~/components/public/SubsidyCard";
+import { HOME_PLACEMENT, insertSubsidiesSection, subsidiesVisibleOn, type Subsidy } from "~/services/subsidyService";
 import ActivitiesPreview from "~/components/home/ActivitiesPreview";
 import StaffGallery from "~/components/home/StaffGallery";
 import {
@@ -12,6 +14,7 @@ import {
     getStaff,
     getPublicActivities,
     getContactSettings,
+    getPublicSubsidies,
 } from "~/services/publicService.server";
 import { getSiteUrl } from "~/utils/env.server";
 import { organizationJsonLd, webSiteJsonLd } from "~/utils/jsonld";
@@ -41,14 +44,15 @@ interface SectionConfig {
 }
 
 export async function loader() {
-    const [settings, contactSettings, projects, staff, activities] = await Promise.all([
+    const [settings, contactSettings, projects, staff, activities, subsidies] = await Promise.all([
         getHomeSettings(),
         getContactSettings(),
         getFeaturedProjects(),
         getStaff(),
         getPublicActivities(),
+        getPublicSubsidies().catch(() => []),
     ]);
-    return { settings, contactSettings, projects, staff, activities, siteUrl: getSiteUrl() };
+    return { settings, contactSettings, projects, staff, activities, subsidies: subsidiesVisibleOn(subsidies, HOME_PLACEMENT), siteUrl: getSiteUrl() };
 }
 
 const SECTION_COMPONENTS: Record<
@@ -60,6 +64,7 @@ const SECTION_COMPONENTS: Record<
         projects: any;
         staff: any;
         activities: any;
+        subsidies: Subsidy[];
     }) => React.ReactNode
 > = {
     hero: ({ settings }) => (
@@ -83,6 +88,19 @@ const SECTION_COMPONENTS: Record<
     projects: ({ title, sectionIndex, projects }) => (
         <FeaturedProjects key="projects" title={title} sectionIndex={sectionIndex} projects={projects} />
     ),
+    subsidies: ({ title, subsidies }) => (
+        <section key="subsidies" className="bg-yambo-purple-50/40 px-4 py-12">
+            <div className="mx-auto max-w-6xl">
+                <h2 className="mb-5 font-display text-3xl font-bold text-yambo-black">{title}</h2>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {subsidies.slice(0, 6).map((subsidy) => <SubsidyCard key={subsidy.id} subsidy={subsidy} placementKey={HOME_PLACEMENT} />)}
+                </div>
+                <a href="/subvenciones" className="mt-5 inline-block font-semibold text-yambo-green-700 hover:underline">
+                    <SubsidiesArchiveLabel />
+                </a>
+            </div>
+        </section>
+    ),
     activities: ({ title, sectionIndex, activities }) => (
         <ActivitiesPreview key="activities" title={title} sectionIndex={sectionIndex} activities={activities} />
     ),
@@ -91,9 +109,14 @@ const SECTION_COMPONENTS: Record<
     ),
 };
 
+function SubsidiesArchiveLabel() {
+    const { t } = useTranslation();
+    return t("public.subsidiesAll");
+}
+
 export default function Index() {
     const { t } = useTranslation();
-    const { settings, projects, staff, activities } = useLoaderData<typeof loader>();
+    const { settings, projects, staff, activities, subsidies } = useLoaderData<typeof loader>();
 
     const sections = useMemo<SectionConfig[]>(() => {
         const defaults: SectionConfig[] = [
@@ -115,12 +138,13 @@ export default function Index() {
         }
         return defaults;
     }, [settings, t]);
+    const visibleSections = insertSubsidiesSection(sections, subsidies.length > 0, t("public.subsidiesHomeTitle"));
 
-    const sharedProps = { settings, projects, staff, activities };
+    const sharedProps = { settings, projects, staff, activities, subsidies };
 
     return (
         <>
-            {sections.map((section, index) => {
+            {visibleSections.map((section, index) => {
                 if (!section.visible) return null;
                 // "monitors" is the former id of the staff section (configs saved before the rename)
                 const Component = SECTION_COMPONENTS[section.id === "monitors" ? "staff" : section.id];
