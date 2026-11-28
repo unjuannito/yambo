@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { loader } from "./proyecto";
 
 const getProjectDetail = vi.hoisted(() => vi.fn());
-vi.mock("~/services/publicService.server", () => ({ getProjectDetail }));
+const getPublicSubsidies = vi.hoisted(() => vi.fn());
+vi.mock("~/services/publicService.server", () => ({ getProjectDetail, getPublicSubsidies }));
 vi.mock("~/utils/env.server", () => ({ getSiteUrl: () => "https://yambo.test" }));
 
 const project = { id: "PRJ001", slug: "jambo", name: "Jambo", active: true, groups: [], staff: [], seo: null };
@@ -14,6 +15,26 @@ function load(projectId: string) {
 describe("proyecto — loader", () => {
     beforeEach(() => {
         getProjectDetail.mockReset();
+        getPublicSubsidies.mockReset().mockResolvedValue([]);
+    });
+
+    it("only includes visible subsidies linked to this project", async () => {
+        getProjectDetail.mockResolvedValue(project);
+        const visible = { id: "visible", projectIds: [project.id] };
+        getPublicSubsidies.mockResolvedValue([
+            visible,
+            { id: "unrelated", projectIds: ["PRJ002"] },
+            { id: "hidden", projectIds: [project.id], placements: { [`project:${project.id}`]: { visible: false } } },
+        ]);
+
+        await expect(load("jambo")).resolves.toMatchObject({ subsidies: [visible] });
+    });
+
+    it("still serves the project if the subsidies request fails", async () => {
+        getProjectDetail.mockResolvedValue(project);
+        getPublicSubsidies.mockRejectedValue(new Error("offline"));
+
+        await expect(load("jambo")).resolves.toMatchObject({ project, subsidies: [] });
     });
 
     it("serves the project on its readable URL", async () => {

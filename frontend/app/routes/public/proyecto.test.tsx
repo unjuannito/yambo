@@ -33,7 +33,7 @@ function renderProject(overrides: Partial<ProjectDetail> = {}) {
         seo: null,
         ...overrides,
     };
-    mockUseLoaderData.mockReturnValue({ project, siteUrl: "https://yambo.test" });
+    mockUseLoaderData.mockReturnValue({ project, subsidies: [], siteUrl: "https://yambo.test" });
     return render(<Proyecto />);
 }
 
