@@ -100,7 +100,7 @@ function FundingCards({ fundings, className }: { fundings?: ActivityFunding[]; c
             {fundings.map((funding) => (
                 <a
                     key={funding.subsidyId}
-                    href={subsidyPath({ id: funding.subsidyId })}
+                    href={subsidyPath({ id: funding.subsidyId, slug: funding.subsidySlug })}
                     className={`group block bg-white rounded-2xl shadow-sm border border-gray-100 hover-lift transition-all ${className}`}
                 >
                     <div className="flex items-center gap-3 md:gap-4">

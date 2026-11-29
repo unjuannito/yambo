@@ -367,11 +367,13 @@ public class PublicController {
     @Data
     public static class ActivityFundingSummary {
         private String subsidyId;
+        private String subsidySlug;
         private String subsidyTitle;
         private java.math.BigDecimal amount;
 
         public ActivityFundingSummary(Subsidy subsidy, SubsidyActivity part) {
             this.subsidyId = subsidy.getId().toString();
+            this.subsidySlug = subsidy.getSlug();
             this.subsidyTitle = subsidy.getTitle();
             this.amount = part.getAmount();
         }

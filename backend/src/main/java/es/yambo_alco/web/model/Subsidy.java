@@ -40,6 +40,10 @@ public class Subsidy {
     @Column(nullable = false, length = 200)
     private String title;
 
+    /** Public URL fragment, assigned on creation and kept across renames. */
+    @Column(length = 120, unique = true)
+    private String slug;
+
     @Column(name = "award_year", nullable = false)
     private int awardYear;
 

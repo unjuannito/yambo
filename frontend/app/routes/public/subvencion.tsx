@@ -1,4 +1,4 @@
-import { isRouteErrorResponse, useLoaderData, useRouteError } from "react-router";
+import { isRouteErrorResponse, redirect, useLoaderData, useRouteError } from "react-router";
 import { useTranslation } from "react-i18next";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft, faArrowRight, faBuilding, faCoins, faDiagramProject, faChartPie } from "@fortawesome/free-solid-svg-icons";
@@ -22,10 +22,11 @@ const CHART_COLORS = ["#33a35e", "#906bac", "#4ecdc4", "#ffa07a", "#ffd93d", "#2
 const CHART_OTHER_COLOR = "#e5e7eb";
 
 export async function loader({ params }: Route.LoaderArgs) {
-    if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(params.id)) {
-        throw new Response(null, { status: 404, statusText: "Not Found" });
-    }
     const subsidy = await getPublicSubsidy(params.id);
+    // Los enlaces antiguos llevan el id: se envían a la URL con nombre
+    if (subsidy.slug && params.id !== subsidy.slug) {
+        throw redirect(subsidyPath(subsidy), 301);
+    }
     const active = subsidy.projectIds.length ? await getActiveProjects().catch(() => []) : [];
     const projects = await Promise.all(subsidyProjectLinks(subsidy, active).map(async link => {
         if (link.name) return link;

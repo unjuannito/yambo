@@ -41,7 +41,7 @@ import static org.mockito.Mockito.when;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({SubsidyService.class, SubsidyLogoService.class})
+@Import({SubsidyService.class, SubsidyLogoService.class, SlugService.class})
 @EnabledIfEnvironmentVariable(named = "SUBSIDY_TEST_DB", matches = "jdbc:postgresql:.*")
 class SubsidyPostgresTest {
 
@@ -99,7 +99,10 @@ class SubsidyPostgresTest {
         entityManager.flush();
         entityManager.clear();
 
-        Subsidy reloaded = subsidyService.getPublishedById(current.getId());
+        Subsidy reloaded = subsidyService.getPublishedByIdOrSlug(current.getId().toString());
+        assertThat(reloaded.getSlug()).isEqualTo("ayuda-2026");
+        assertThat(subsidyService.getPublishedByIdOrSlug("ayuda-2026").getId()).isEqualTo(current.getId());
+        assertThat(old.getSlug()).isEqualTo("ayuda-2025");
         assertThat(reloaded.getPlacements().get("archive"))
                 .isEqualTo(new SubsidyPlacement(true, List.of(imagina.getId(), ayuntamiento.getId())));
         assertThat(reloaded.getProjects()).extracting(Project::getId)
@@ -114,7 +117,7 @@ class SubsidyPostgresTest {
         assertThat(subsidyService.getPublished(null)).extracting(Subsidy::getId)
                 .containsExactly(current.getId(), old.getId());
         assertThat(subsidyService.getPublished(2025)).extracting(Subsidy::getId).containsExactly(old.getId());
-        assertThatThrownBy(() -> subsidyService.getPublishedById(draft.getId()))
+        assertThatThrownBy(() -> subsidyService.getPublishedByIdOrSlug(draft.getId().toString()))
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThat(subsidyService.getPublishedFundingByActivity(List.of(juegos.getId())).get(juegos.getId()))
                 .extracting(Subsidy::getId).containsExactly(current.getId());
@@ -128,7 +131,7 @@ class SubsidyPostgresTest {
         assertThat(withdrawn.getPlacements()).doesNotContainKey("project:" + jambo.getId());
         assertThat(withdrawn.getActivities()).extracting(part -> part.getActivity().getId())
                 .containsExactly(juegos.getId());
-        assertThatThrownBy(() -> subsidyService.getPublishedById(current.getId()))
+        assertThatThrownBy(() -> subsidyService.getPublishedByIdOrSlug(current.getId().toString()))
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThat(subsidyService.getAll()).hasSize(3);
 

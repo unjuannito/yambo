@@ -38,6 +38,8 @@ export interface SubsidyActivityAmount {
 /** Subvención tal y como la devuelve el backend. */
 export interface Subsidy {
     id: string;
+    /** Nombre legible para la URL pública (`/subvenciones/nominativa-juventud-2026`). */
+    slug?: string | null;
     title: string;
     year: number;
     funder: string;

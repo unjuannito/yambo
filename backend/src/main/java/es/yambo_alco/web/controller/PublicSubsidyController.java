@@ -39,9 +39,10 @@ public class PublicSubsidyController {
         return ResponseEntity.ok(response);
     }
 
-    @GetMapping("/subsidies/{id}")
-    public ResponseEntity<SubsidyResponse> getPublished(@PathVariable UUID id) {
-        Subsidy subsidy = subsidyService.getPublishedById(id);
+    /** {@code idOrSlug}: the slug of the public URL, or the id that older links carry. */
+    @GetMapping("/subsidies/{idOrSlug}")
+    public ResponseEntity<SubsidyResponse> getPublished(@PathVariable String idOrSlug) {
+        Subsidy subsidy = subsidyService.getPublishedByIdOrSlug(idOrSlug);
         Map<UUID, LogoSummary> logos = subsidyService.getReferencedLogos(List.of(subsidy));
         return ResponseEntity.ok(new SubsidyResponse(subsidy, logos, true));
     }
@@ -51,6 +52,7 @@ public class PublicSubsidyController {
     @Data
     public static class SubsidyResponse {
         private UUID id;
+        private String slug;
         private String title;
         private int year;
         private String funder;
@@ -68,6 +70,7 @@ public class PublicSubsidyController {
          */
         public SubsidyResponse(Subsidy subsidy, Map<UUID, LogoSummary> library, boolean publicOnly) {
             this.id = subsidy.getId();
+            this.slug = subsidy.getSlug();
             this.title = subsidy.getTitle();
             this.year = subsidy.getAwardYear();
             this.funder = subsidy.getFunder();

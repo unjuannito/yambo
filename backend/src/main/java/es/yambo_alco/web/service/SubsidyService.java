@@ -24,6 +24,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -41,6 +42,7 @@ public class SubsidyService {
     private final SubsidyLogoRepository subsidyLogoRepository;
     private final ProjectRepository projectRepository;
     private final ActivityRepository activityRepository;
+    private final SlugService slugService;
 
     // ── Public: only published subsidies ───────────────────────────────
 
@@ -51,9 +53,19 @@ public class SubsidyService {
         return subsidyRepository.findByStatusAndAwardYearOrderByCreatedAtDescIdAsc(SubsidyStatus.PUBLISHED, year);
     }
 
-    public Subsidy getPublishedById(UUID id) {
-        return subsidyRepository.findByIdAndStatus(id, SubsidyStatus.PUBLISHED)
+    /** {@code idOrSlug}: the slug of the public URL, or the id that older links carry. */
+    public Subsidy getPublishedByIdOrSlug(String idOrSlug) {
+        return subsidyRepository.findBySlugAndStatus(idOrSlug, SubsidyStatus.PUBLISHED)
+                .or(() -> parseId(idOrSlug).flatMap(id -> subsidyRepository.findByIdAndStatus(id, SubsidyStatus.PUBLISHED)))
                 .orElseThrow(() -> new ResourceNotFoundException("Subvención no encontrada"));
+    }
+
+    private static Optional<UUID> parseId(String value) {
+        try {
+            return Optional.of(UUID.fromString(value));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 
     /** Published subsidies that fund each of the given activities, keyed by activity id. */
@@ -109,6 +121,7 @@ public class SubsidyService {
         apply(subsidy, title, year, funder, amount, description, status, projectIds,
                 placements != null ? placements : Map.of(), true,
                 activityAmounts != null ? activityAmounts : Map.of());
+        subsidy.setSlug(slugService.forSubsidy(subsidy.getTitle(), year));
         return subsidyRepository.save(subsidy);
     }
 

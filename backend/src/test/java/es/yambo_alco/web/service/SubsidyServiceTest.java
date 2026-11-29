@@ -53,6 +53,9 @@ class SubsidyServiceTest {
     @Mock
     private ActivityRepository activityRepository;
 
+    @Mock
+    private SlugService slugService;
+
     @InjectMocks
     private SubsidyService subsidyService;
 
@@ -68,6 +71,25 @@ class SubsidyServiceTest {
         when(projectRepository.findAllById(Set.of("BARRIO01", "JAMBO001"))).thenReturn(List.of(barrio, jambo));
         when(subsidyLogoRepository.countByIdIn(anyCollection()))
                 .thenAnswer(inv -> (long) inv.<java.util.Collection<?>>getArgument(0).size());
+        when(slugService.forSubsidy("Ayuda", 2026)).thenReturn("ayuda-2026");
+    }
+
+    @Test
+    void createGivesTheSubsidyASlug() {
+        assertThat(create(Set.of("BARRIO01"), null, null).getSlug()).isEqualTo("ayuda-2026");
+    }
+
+    @Test
+    void findsPublishedSubsidiesBySlugOrByTheirOldId() {
+        Subsidy subsidy = Subsidy.builder().id(UUID.randomUUID()).slug("ayuda-2026").build();
+        when(subsidyRepository.findBySlugAndStatus("ayuda-2026", SubsidyStatus.PUBLISHED)).thenReturn(Optional.of(subsidy));
+        when(subsidyRepository.findBySlugAndStatus(subsidy.getId().toString(), SubsidyStatus.PUBLISHED)).thenReturn(Optional.empty());
+        when(subsidyRepository.findByIdAndStatus(subsidy.getId(), SubsidyStatus.PUBLISHED)).thenReturn(Optional.of(subsidy));
+
+        assertThat(subsidyService.getPublishedByIdOrSlug("ayuda-2026")).isSameAs(subsidy);
+        assertThat(subsidyService.getPublishedByIdOrSlug(subsidy.getId().toString())).isSameAs(subsidy);
+        assertThatThrownBy(() -> subsidyService.getPublishedByIdOrSlug("no-existe"))
+                .isInstanceOf(es.yambo_alco.web.exception.ResourceNotFoundException.class);
     }
 
     private Subsidy create(Set<String> projectIds, Map<String, SubsidyPlacement> placements,

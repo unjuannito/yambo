@@ -62,13 +62,14 @@ class SubsidyControllerTest {
     @Test
     void publicDetailKeepsTheApiShape() throws Exception {
         Subsidy subsidy = Subsidy.builder()
-                .id(UUID.randomUUID()).title("Ayuda").awardYear(2026).funder("Ayuntamiento")
+                .id(UUID.randomUUID()).slug("ayuda-2026").title("Ayuda").awardYear(2026).funder("Ayuntamiento")
                 .amount(new BigDecimal("100.00")).description("Actividades").status(SubsidyStatus.PUBLISHED)
                 .build();
-        when(subsidyService.getPublishedById(subsidy.getId())).thenReturn(subsidy);
+        when(subsidyService.getPublishedByIdOrSlug("ayuda-2026")).thenReturn(subsidy);
 
-        mvc.perform(get("/public/subsidies/" + subsidy.getId()))
+        mvc.perform(get("/public/subsidies/ayuda-2026"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.slug").value("ayuda-2026"))
                 .andExpect(jsonPath("$.year").value(2026))
                 .andExpect(jsonPath("$.status").value("PUBLISHED"))
                 .andExpect(jsonPath("$.projectIds").isArray())

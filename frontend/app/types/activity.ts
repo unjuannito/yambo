@@ -34,6 +34,7 @@ export const ACTIVITY_STATUS_OPTIONS: { value: string; label: string }[] = [
 /** Subvención (publicada) que financia una actividad, y la parte que le corresponde. */
 export interface ActivityFunding {
     subsidyId: string;
+    subsidySlug?: string | null;
     subsidyTitle: string;
     amount: number;
 }
