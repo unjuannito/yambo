@@ -11,7 +11,7 @@ import type { Route } from "./+types/cart";
 import { getErrorMessage } from "~/types/error";
 import toast from "react-hot-toast";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faBagShopping } from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faBagShopping } from "@fortawesome/free-solid-svg-icons";
 import PaymentInstructions from "~/components/shop/PaymentInstructions";
 import { ConfirmDialog } from "~/components/common/ConfirmDialog";
 
@@ -166,7 +166,10 @@ export default function CartPage() {
           size="sm"
           onClick={() => navigate("/mi-espacio/articulos")}
         >
-          {t("merch.backToMerch")}
+          <span className="inline-flex items-center gap-1.5">
+            <FontAwesomeIcon icon={faArrowLeft} className="w-3 h-3" />
+            {t("merch.backToMerch")}
+          </span>
         </ButtonComponent>
       </div>
 

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+    <changeSet id="106-subsidy-activity" author="yambo">
+        <sql>
+            CREATE TABLE subsidy_activity (
+                subsidy_id uuid NOT NULL REFERENCES subsidy(id) ON DELETE CASCADE,
+                activity_id char(8) NOT NULL REFERENCES activity(id) ON DELETE CASCADE,
+                amount numeric(14, 2) NOT NULL CHECK (amount > 0),
+                PRIMARY KEY (subsidy_id, activity_id)
+            );
+            CREATE INDEX idx_subsidy_activity_activity ON subsidy_activity (activity_id);
+        </sql>
+        <rollback>
+            <dropTable tableName="subsidy_activity"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

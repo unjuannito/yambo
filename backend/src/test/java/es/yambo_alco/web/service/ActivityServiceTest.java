@@ -46,7 +46,8 @@ public class ActivityServiceTest {
         userRepository = Mockito.mock(UserRepository.class);
         activityWaitlistService = Mockito.mock(ActivityWaitlistService.class);
         activityService = new ActivityService(activityRepository, projectRepository, userRepository, activityWaitlistService,
-                new SlugService(projectRepository, activityRepository));
+                new SlugService(projectRepository, activityRepository,
+                        Mockito.mock(es.yambo_alco.web.repository.SubsidyRepository.class)));
 
         testProject = Project.builder()
                 .id("PRJ00001")
