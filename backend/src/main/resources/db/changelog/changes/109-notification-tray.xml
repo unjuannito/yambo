@@ -10,7 +10,7 @@
         categoría, título, texto, enlace y estado leído/no leído; además se empuja
         en tiempo real por el canal WebSocket ya montado.
     -->
-    <changeSet id="104-01-create-notification-table" author="yambo">
+    <changeSet id="109-01-create-notification-table" author="yambo">
         <createTable tableName="notification">
             <column name="id" type="char(8)">
                 <constraints primaryKey="true" nullable="false"/>
@@ -34,7 +34,7 @@
         </createTable>
     </changeSet>
 
-    <changeSet id="104-02-index-notification-recipient" author="yambo">
+    <changeSet id="109-02-index-notification-recipient" author="yambo">
         <createIndex tableName="notification" indexName="idx_notification_recipient">
             <column name="recipient_id"/>
             <column name="created_at"/>
