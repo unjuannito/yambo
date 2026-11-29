@@ -139,7 +139,7 @@ El adaptador actualiza los esquemas antiguos de `automatic-header` y `automatic-
 
 ## Versión del paquete
 
-La integración usa `mailcanvas@1.0.1`, instalado desde el registro npm y fijado en `frontend/package.json` y `frontend/package-lock.json`. La versión incluye controles tipados para propiedades de componentes, selectores de color y medidas con unidades en Diseño. Para reproducir la instalación, ejecuta `npm ci` en `frontend`; no hace falta copiar el build local del editor.
+La integración usa `mailcanvas@1.1.0`, instalado desde el registro npm y fijado en `frontend/package.json` y `frontend/package-lock.json`. La versión incluye controles tipados para propiedades de componentes, selectores de color y medidas con unidades en Diseño, además de `onSave` asíncrono (`void`, `boolean` o `Promise<void | boolean>`), el estado `dirty` controlado por el host y la subida de imágenes mediante `onUploadImage`. Para reproducir la instalación, ejecuta `npm ci` en `frontend`; no hace falta copiar el build local del editor.
 
 
 ## Fiabilidad de edición y envío
@@ -155,5 +155,3 @@ El bloque Imagen admite subida a `/files`, URL manual, aviso de imagen fallida y
 
 El estado pendiente también contempla cambios del formulario: asunto, valores de cabecera y audiencia. No depende únicamente de tocar el HTML del lienzo. Los controles de imagen separan origen, miniatura y tamaño; Original/Fijo/Adaptable muestran una sola medida principal, con los límites adicionales plegados. Las capturas `21-imagen-adaptable.png` y `22-guardado-fallido.png` recogen el panel y el estado tras un error simulado de guardado.
 
-
-La actualización del código para estas correcciones está preparada para `mailcanvas@1.0.2`. La publicación de esa versión y el cambio de la dependencia del registro quedan pendientes de autorización; las verificaciones de desarrollo se han ejecutado con su build local. El lockfile conserva por ahora la última versión publicada, `1.0.1`.
