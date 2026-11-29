@@ -2,9 +2,11 @@ package es.yambo_alco.web.service;
 
 import es.yambo_alco.web.model.Activity;
 import es.yambo_alco.web.model.Project;
+import es.yambo_alco.web.model.Subsidy;
 import es.yambo_alco.web.repository.ActivityRepository;
 import es.yambo_alco.web.repository.NoticeRepository;
 import es.yambo_alco.web.repository.ProjectRepository;
+import es.yambo_alco.web.repository.SubsidyRepository;
 import es.yambo_alco.web.util.Slugs;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,7 +20,7 @@ import java.time.LocalDateTime;
 import java.util.function.Predicate;
 
 /**
- * Slugs for the public URLs of projects, activities and notices ({@code /proyectos/jambo}).
+ * Slugs for the public URLs of projects, activities, notices and subsidies ({@code /proyectos/jambo}).
  * A slug is assigned once and never follows a rename, so published links keep working.
  */
 @Service
@@ -29,6 +31,7 @@ public class SlugService {
     private final ProjectRepository projectRepository;
     private final ActivityRepository activityRepository;
     private final NoticeRepository noticeRepository;
+    private final SubsidyRepository subsidyRepository;
 
     public String forProject(String name) {
         return unique(Slugs.slugify(name, "proyecto"), projectRepository::existsBySlug);
@@ -51,6 +54,16 @@ public class SlugService {
 
     public String forNotice(String title) {
         return unique(Slugs.slugify(title, "aviso"), noticeRepository::existsBySlug);
+    }
+
+    /** Subsidies repeat every year ("Nominativa Juventud"), so the year joins the slug like for activities. */
+    public String forSubsidy(String title, int year) {
+        String base = Slugs.slugify(title, "subvencion");
+        String yearText = String.valueOf(year);
+        if (!base.contains(yearText)) {
+            base = base + "-" + yearText;
+        }
+        return unique(base, subsidyRepository::existsBySlug);
     }
 
     private String unique(String base, Predicate<String> taken) {
@@ -77,8 +90,13 @@ public class SlugService {
             activityRepository.saveAndFlush(activity);
             filled++;
         }
+        for (Subsidy subsidy : subsidyRepository.findBySlugIsNull(Sort.by("awardYear", "createdAt"))) {
+            subsidy.setSlug(forSubsidy(subsidy.getTitle(), subsidy.getAwardYear()));
+            subsidyRepository.saveAndFlush(subsidy);
+            filled++;
+        }
         if (filled > 0) {
-            log.info("Assigned a slug to {} existing projects/activities", filled);
+            log.info("Assigned a slug to {} existing projects/activities/subsidies", filled);
         }
     }
 }

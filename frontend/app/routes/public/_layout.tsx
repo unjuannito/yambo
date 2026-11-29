@@ -1,6 +1,8 @@
 import { Outlet } from "react-router";
 import Header from "~/components/layout/Header";
 import { useTranslation } from "react-i18next";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faArrowRight } from "@fortawesome/free-solid-svg-icons";
 
 export default function Layout() {
   const { t } = useTranslation();
@@ -33,6 +35,7 @@ export default function Layout() {
             <nav className="space-y-2">
               {[
                 { label: t('public.footerProjects'), href: "/proyectos" },
+                { label: t('public.footerSubsidies'), href: "/subvenciones" },
                 { label: t('public.footerActivities'), href: "/actividades" },
                 { label: t('public.footerStaff'), href: "/equipo" },
                 { label: t('public.footerNotices'), href: "/anuncios" },
@@ -57,6 +60,7 @@ export default function Layout() {
                 className="inline-flex items-center gap-2 px-5 py-2 bg-gradient-to-r from-yambo-green-500 to-yambo-purple-500 text-white rounded-full font-semibold text-sm hover:shadow-lg transition-all hover-pop"
               >
                 {t('public.footerAccessButton')}
+                <FontAwesomeIcon icon={faArrowRight} className="w-3 h-3" />
               </a>
             </div>
           </div>

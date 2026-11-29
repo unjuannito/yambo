@@ -11,7 +11,7 @@
         arriba del listado y opcionalmente con fecha de caducidad. Los marcados
         como públicos (is_public) se muestran también en /anuncios sin login.
     -->
-    <changeSet id="104-01-create-notice-table" author="yambo">
+    <changeSet id="112-01-create-notice-table" author="yambo">
         <createTable tableName="notice" schemaName="public">
             <column name="id" type="char(8)">
                 <constraints primaryKey="true" nullable="false"/>
@@ -45,14 +45,14 @@
         </createTable>
     </changeSet>
 
-    <changeSet id="104-02-index-notice-listing" author="yambo">
+    <changeSet id="112-02-index-notice-listing" author="yambo">
         <createIndex tableName="notice" indexName="idx_notice_pinned_published">
             <column name="pinned"/>
             <column name="published_at"/>
         </createIndex>
     </changeSet>
 
-    <changeSet id="104-03-add-notice-permissions" author="yambo">
+    <changeSet id="112-03-add-notice-permissions" author="yambo">
         <preConditions onFail="MARK_RAN">
             <sqlCheck expectedResult="0">SELECT COUNT(*) FROM permission WHERE resource = 'NOTICE'</sqlCheck>
         </preConditions>
@@ -89,7 +89,7 @@
         check `id = 'PROF0001' OR LOWER(name) = 'admin'` instead, which never
         matches that row and silently no-ops (MARK_RAN). Written correctly here.
     -->
-    <changeSet id="104-04-assign-notice-permissions-to-admin" author="yambo">
+    <changeSet id="112-04-assign-notice-permissions-to-admin" author="yambo">
         <preConditions onFail="MARK_RAN">
             <and>
                 <sqlCheck expectedResult="1">SELECT COUNT(*) FROM profile WHERE id = 'ADMIN'</sqlCheck>
@@ -104,7 +104,7 @@
     </changeSet>
 
     <!-- Imagen de portada opcional del anuncio (se sube como cualquier otro fichero, vía /files). -->
-    <changeSet id="104-05-add-notice-image" author="yambo">
+    <changeSet id="112-05-add-notice-image" author="yambo">
         <preConditions onFail="MARK_RAN">
             <not>
                 <columnExists tableName="notice" schemaName="public" columnName="image"/>

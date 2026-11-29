@@ -5,6 +5,8 @@ import { getSiteUrl } from "~/utils/env.server";
 import { webPageJsonLd } from "~/utils/jsonld";
 import { buildMeta } from "~/utils/seo";
 import { legalCard, shareImagePaths } from "~/utils/shareCards";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faArrowRight } from "@fortawesome/free-solid-svg-icons";
 
 export async function loader({ params }: { params: { id: string } }) {
     const siteUrl = getSiteUrl();
@@ -58,7 +60,8 @@ export default function LegalPageView() {
                     href="/"
                     className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-yambo-green-500 to-yambo-green-600 text-white rounded-full font-semibold hover:shadow-lg transition-all"
                 >
-                    Volver al inicio →
+                    Volver al inicio
+                    <FontAwesomeIcon icon={faArrowRight} className="w-3.5 h-3.5" />
                 </a>
             </div>
         );

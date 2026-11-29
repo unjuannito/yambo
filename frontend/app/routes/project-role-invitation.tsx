@@ -15,6 +15,7 @@ import InputComponent from "~/components/common/forms/InputComponent";
 import { LoadingSpinner } from "~/components/common/LoadingSpinner";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+    faArrowLeft,
     faUserCheck,
     faUserPlus,
     faLinkSlash,
@@ -379,10 +380,11 @@ export default function ProjectRoleInvitationAccept() {
                                 <button
                                     type="button"
                                     onClick={() => setRegisterMode(false)}
-                                    className="w-full text-sm text-gray-400 hover:text-gray-600"
+                                    className="w-full inline-flex items-center justify-center gap-1.5 text-sm text-gray-400 hover:text-gray-600"
                                     disabled={registering}
                                 >
-                                    ← Volver
+                                    <FontAwesomeIcon icon={faArrowLeft} className="w-3 h-3" />
+                                    {t("common.back")}
                                 </button>
                             </form>
                         )}

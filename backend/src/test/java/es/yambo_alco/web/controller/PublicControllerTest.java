@@ -21,6 +21,7 @@ import es.yambo_alco.web.service.MarkdownService;
 import es.yambo_alco.web.service.NoticeService;
 import es.yambo_alco.web.service.SeoMetadataService;
 import es.yambo_alco.web.service.SettingsService;
+import es.yambo_alco.web.service.SubsidyService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -75,6 +76,9 @@ class PublicControllerTest {
 
     @MockitoBean
     private MarkdownService markdownService;
+
+    @MockitoBean
+    private SubsidyService subsidyService;
 
     @Test
     @WithAnonymousUser
