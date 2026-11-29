@@ -12,7 +12,7 @@ import { getSiteUrl } from "~/utils/env.server";
 import { projectJsonLd, breadcrumbJsonLd } from "~/utils/jsonld";
 import { buildMeta, metaDescription } from "~/utils/seo";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faEnvelope, faMagnifyingGlass, faUserGroup, faLayerGroup } from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faEnvelope, faMagnifyingGlass, faUserGroup, faLayerGroup } from "@fortawesome/free-solid-svg-icons";
 import { projectPath } from "~/utils/publicPaths";
 import { ResponsiveImage } from "~/components/common/ResponsiveImage";
 import { projectCardVersion, shareImagePaths } from "~/utils/shareCards";
@@ -116,7 +116,8 @@ export default function Proyecto() {
         <div className="max-w-6xl mx-auto px-4 text-center py-20">
           <p className="text-6xl mb-4">-</p>
           <h1 className="text-2xl font-bold text-yambo-black mb-4">{t('public.projectNotFound')}</h1>
-          <a href="/proyectos" className="text-yambo-green-600 hover:underline font-semibold">
+          <a href="/proyectos" className="inline-flex items-center gap-1.5 text-yambo-green-600 hover:underline font-semibold">
+            <FontAwesomeIcon icon={faArrowLeft} className="w-3 h-3" />
             {t('public.projectBackToProjects')}
           </a>
         </div>
@@ -138,7 +139,8 @@ export default function Proyecto() {
       } as React.CSSProperties}
     >
       <div className="max-w-8xl mx-auto px-4">
-        <a href="/proyectos" className="inline-flex items-center gap-1 text-sm font-semibold mb-6 transition-colors [color:var(--pc-text)] hover:[color:var(--pc-text-hover)]">
+        <a href="/proyectos" className="inline-flex items-center gap-1.5 text-sm font-semibold mb-6 transition-colors [color:var(--pc-text)] hover:[color:var(--pc-text-hover)]">
+          <FontAwesomeIcon icon={faArrowLeft} className="w-3 h-3" />
           {t('public.projectBackToList')}
         </a>
 

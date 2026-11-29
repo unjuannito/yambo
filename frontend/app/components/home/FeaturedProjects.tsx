@@ -4,6 +4,8 @@ import { projectColor } from "~/utils/projectColor";
 import SectionWrapper from "~/components/home/SectionWrapper";
 import { projectPath } from "~/utils/publicPaths";
 import { ResponsiveImage } from "~/components/common/ResponsiveImage";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faArrowRight } from "@fortawesome/free-solid-svg-icons";
 
 interface FeaturedProjectsProps {
     projects: FeaturedProject[];
@@ -68,6 +70,7 @@ export default function FeaturedProjects({ projects, title, sectionIndex }: Feat
                                             className="inline-flex items-center gap-1 text-sm font-semibold transition-colors [color:var(--pc-text)] hover:[color:var(--pc-text-hover)]"
                                         >
                                             {t("public.projectsView")}
+                                            <FontAwesomeIcon icon={faArrowRight} className="w-3 h-3" />
                                         </a>
                                     </div>
                                 </div>

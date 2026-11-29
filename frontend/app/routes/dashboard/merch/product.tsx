@@ -7,6 +7,8 @@ import { familyProductService, type FamilyProduct } from "~/services/familyProdu
 import { productViewService } from "~/services/productViewService";
 import { useCart } from "~/context/CartContext";
 import ButtonComponent from "~/components/common/forms/ButtonComponent";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import ProductOptionsFields from "~/components/common/forms/ProductOptionsFields";
 import { calculateProductPrice } from "~/utils/calculatePrice";
 import MarkdownEditor from "~/components/common/forms/MarkdownEditor";
@@ -151,7 +153,10 @@ export default function ProductPage() {
                     variant="neutral"
                     size="sm"
                 >
-                    ← {t("merch.backToArticles")}
+                    <span className="inline-flex items-center gap-1.5">
+                        <FontAwesomeIcon icon={faArrowLeft} className="w-3 h-3" />
+                        {t("merch.backToArticles")}
+                    </span>
                 </ButtonComponent>
             </div>
 

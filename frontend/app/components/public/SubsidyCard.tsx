@@ -7,7 +7,7 @@ import {
 } from "~/services/subsidyService";
 import { subsidyPath } from "~/utils/publicPaths";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faHandHoldingHeart, faDiagramProject } from "@fortawesome/free-solid-svg-icons";
+import { faArrowRight, faHandHoldingHeart, faDiagramProject } from "@fortawesome/free-solid-svg-icons";
 import SubsidyLogos from "./SubsidyLogos";
 
 interface SubsidyCardProps {
@@ -80,6 +80,7 @@ export default function SubsidyCard({ subsidy, placementKey, delayMs = 0, showAm
                 )}
                 <span className="mt-auto inline-flex items-center gap-1 text-sm font-semibold text-yambo-green-600 group-hover:text-yambo-green-700 transition-colors">
                     {t("public.subsidiesView")}
+                    <FontAwesomeIcon icon={faArrowRight} className="w-3 h-3" />
                 </span>
             </div>
         </a>

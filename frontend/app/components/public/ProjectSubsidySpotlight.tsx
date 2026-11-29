@@ -69,7 +69,7 @@ export default function ProjectSubsidySpotlight({ subsidy, placementKey, delayMs
                         </p>
                     )}
                     <span className="inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-full bg-yambo-green-50 text-yambo-green-600 transition-colors group-hover:bg-yambo-green-600 group-hover:text-white">
-                        {t("public.subsidiesViewPlain")}
+                        {t("public.subsidiesView")}
                         <FontAwesomeIcon icon={faArrowRight} className="w-3 h-3" />
                     </span>
                 </div>

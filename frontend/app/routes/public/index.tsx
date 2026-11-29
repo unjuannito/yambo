@@ -5,6 +5,8 @@ import Hero from "~/components/home/Hero";
 import AboutUs from "~/components/home/AboutUs";
 import FeaturedProjects from "~/components/home/FeaturedProjects";
 import SubsidyCard from "~/components/public/SubsidyCard";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faArrowRight } from "@fortawesome/free-solid-svg-icons";
 import { HOME_PLACEMENT, insertSubsidiesSection, subsidiesVisibleOn, type Subsidy } from "~/services/subsidyService";
 import ActivitiesPreview from "~/components/home/ActivitiesPreview";
 import StaffGallery from "~/components/home/StaffGallery";
@@ -95,8 +97,9 @@ const SECTION_COMPONENTS: Record<
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {subsidies.slice(0, 6).map((subsidy) => <SubsidyCard key={subsidy.id} subsidy={subsidy} placementKey={HOME_PLACEMENT} />)}
                 </div>
-                <a href="/subvenciones" className="mt-5 inline-block font-semibold text-yambo-green-700 hover:underline">
+                <a href="/subvenciones" className="mt-5 inline-flex items-center gap-1.5 font-semibold text-yambo-green-700 hover:underline">
                     <SubsidiesArchiveLabel />
+                    <FontAwesomeIcon icon={faArrowRight} className="w-3 h-3" />
                 </a>
             </div>
         </section>

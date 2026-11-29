@@ -273,7 +273,8 @@ export function ErrorBoundary() {
             <div className="max-w-4xl mx-auto px-4 text-center py-20">
                 <p className="text-6xl mb-4">-</p>
                 <h1 className="mb-5 text-2xl font-bold text-yambo-black">{t("public.subsidyNotFound")}</h1>
-                <a href="/subvenciones" className="text-yambo-green-600 hover:underline font-semibold">
+                <a href="/subvenciones" className="inline-flex items-center gap-1.5 text-yambo-green-600 hover:underline font-semibold">
+                    <FontAwesomeIcon icon={faArrowLeft} className="w-3 h-3" />
                     {t("public.subsidyBackToList")}
                 </a>
             </div>
