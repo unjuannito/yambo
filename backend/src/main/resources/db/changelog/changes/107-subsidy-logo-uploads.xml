@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+    <!--
+        Logos move to the shared uploads (served as resized WebP variants). The old bytea
+        column stays nullable until SubsidyLogoService has copied every image to a file.
+    -->
+    <changeSet id="107-subsidy-logo-uploads" author="yambo">
+        <addColumn tableName="subsidy_logo">
+            <column name="image_url" type="varchar(500)"/>
+        </addColumn>
+        <dropNotNullConstraint tableName="subsidy_logo" columnName="image" columnDataType="bytea"/>
+    </changeSet>
+</databaseChangeLog>

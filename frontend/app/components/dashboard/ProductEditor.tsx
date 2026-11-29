@@ -6,7 +6,7 @@ import { getErrorMessage } from "~/types/error";
 import { productService, type OptionValue, type Product, type ProductOption } from "~/services/productService";
 import { familyProductService, type FamilyProduct } from "~/services/familyProductService";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faTrash, faGripVertical, faArrowUp, faArrowDown } from "@fortawesome/free-solid-svg-icons";
+import { faTrash, faGripVertical, faArrowUp, faArrowDown, faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import FileUploader from "~/components/common/FileUploader";
 import InputComponent from "~/components/common/forms/InputComponent";
 import SelectComponent from "~/components/common/forms/SelectComponent";
@@ -532,7 +532,10 @@ export default function ProductEditor({ mode, productId }: ProductEditorProps) {
                     size="sm"
                     onClick={() => navigate("/mi-espacio/articulos")}
                 >
-                    {t('productEditor.backToProducts')}
+                    <span className="inline-flex items-center gap-1.5">
+                        <FontAwesomeIcon icon={faArrowLeft} className="w-3 h-3" />
+                        {t('productEditor.backToProducts')}
+                    </span>
                 </ButtonComponent>
             </div>
 

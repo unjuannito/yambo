@@ -7,6 +7,8 @@ import es.yambo_alco.web.model.Project;
 import es.yambo_alco.web.model.ProjectGroup;
 import es.yambo_alco.web.model.SeoMetadata;
 import es.yambo_alco.web.model.Settings;
+import es.yambo_alco.web.model.Subsidy;
+import es.yambo_alco.web.model.SubsidyActivity;
 import es.yambo_alco.web.model.User;
 import es.yambo_alco.web.model.UserProjectGroup;
 import es.yambo_alco.web.model.enums.SeoEntityType;
@@ -18,6 +20,7 @@ import es.yambo_alco.web.repository.UserRepository;
 import es.yambo_alco.web.service.ActivityWaitlistService;
 import es.yambo_alco.web.service.SeoMetadataService;
 import es.yambo_alco.web.service.SettingsService;
+import es.yambo_alco.web.service.SubsidyService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -46,6 +49,7 @@ public class PublicController {
     private final ActivityRepository activityRepository;
     private final SeoMetadataService seoMetadataService;
     private final ActivityWaitlistService activityWaitlistService;
+    private final SubsidyService subsidyService;
 
     @GetMapping("/settings/home")
     public ResponseEntity<Map<String, String>> getHomeSettings() {
@@ -109,8 +113,14 @@ public class PublicController {
     @GetMapping("/activities")
     public ResponseEntity<List<PublicActivityResponse>> getPublicActivities() {
         List<Activity> activities = activityRepository.findByIsPublicTrueOrderByDateDesc();
+        Map<String, List<Subsidy>> funding =
+                subsidyService.getPublishedFundingByActivity(activities.stream().map(Activity::getId).toList());
         List<PublicActivityResponse> response = activities.stream()
-                .map(PublicActivityResponse::new)
+                .map(activity -> {
+                    PublicActivityResponse r = new PublicActivityResponse(activity);
+                    r.setFundings(ActivityFundingSummary.of(activity.getId(), funding));
+                    return r;
+                })
                 .toList();
         return ResponseEntity.ok(response);
     }
@@ -122,7 +132,10 @@ public class PublicController {
                 .or(() -> activityRepository.findByIdAndIsPublicTrue(idOrSlug))
                 .orElseThrow(() -> new es.yambo_alco.web.exception.ResourceNotFoundException("Activity not found"));
         SeoMetadata seo = seoMetadataService.getByEntity(SeoEntityType.ACTIVITY, activity.getId()).orElse(null);
-        return ResponseEntity.ok(new PublicActivityDetailResponse(activity, seo));
+        PublicActivityDetailResponse response = new PublicActivityDetailResponse(activity, seo);
+        response.setFundings(ActivityFundingSummary.of(activity.getId(),
+                subsidyService.getPublishedFundingByActivity(List.of(activity.getId()))));
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/activities/{id}/waitlist")
@@ -341,6 +354,7 @@ public class PublicController {
         private ActivityController.StatusInfo status;
         private ActivityProjectSummary project;
         private ActivityManagerSummary manager;
+        private List<ActivityFundingSummary> fundings = List.of();
 
         public PublicActivityResponse(Activity activity) {
             this.id = activity.getId();
@@ -360,6 +374,30 @@ public class PublicController {
                         activity.getProject().getId(), activity.getProject().getName());
             }
             this.manager = ActivityManagerSummary.ofPublic(activity.getManager());
+        }
+    }
+
+    /** A published subsidy that funds an activity, and the part of it the activity gets. */
+    @Data
+    public static class ActivityFundingSummary {
+        private String subsidyId;
+        private String subsidySlug;
+        private String subsidyTitle;
+        private java.math.BigDecimal amount;
+
+        public ActivityFundingSummary(Subsidy subsidy, SubsidyActivity part) {
+            this.subsidyId = subsidy.getId().toString();
+            this.subsidySlug = subsidy.getSlug();
+            this.subsidyTitle = subsidy.getTitle();
+            this.amount = part.getAmount();
+        }
+
+        static List<ActivityFundingSummary> of(String activityId, Map<String, List<Subsidy>> funding) {
+            return funding.getOrDefault(activityId, List.of()).stream()
+                    .flatMap(subsidy -> subsidy.getActivities().stream()
+                            .filter(part -> activityId.equals(part.getActivity().getId()))
+                            .map(part -> new ActivityFundingSummary(subsidy, part)))
+                    .toList();
         }
     }
 
@@ -388,6 +426,7 @@ public class PublicController {
         private ActivityController.StatusInfo status;
         private ActivityProjectSummary project;
         private ActivityManagerSummary manager;
+        private List<ActivityFundingSummary> fundings = List.of();
         private SeoMetadataResponse seo;
 
         public PublicActivityDetailResponse(Activity activity, SeoMetadata seo) {

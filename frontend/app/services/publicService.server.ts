@@ -15,6 +15,7 @@ import type {
     ProjectDetail,
     ContactSettings,
 } from "./publicService";
+import type { Subsidy } from "./subsidyService";
 import type { Activity } from "~/types/activity";
 import type { LegalPage } from "./legalPageService";
 import type { ProjectRoleInvitationInfo } from "./projectRoleInvitationService";
@@ -22,13 +23,16 @@ import type { ProjectRoleInvitationInfo } from "./projectRoleInvitationService";
 const BACKEND_URL =
     process.env.BACKEND_INTERNAL_URL || "http://localhost:8080/api";
 
-async function fetchJson<T>(endpoint: string): Promise<T> {
+async function fetchJson<T>(endpoint: string, notFoundAsResponse = false): Promise<T> {
     const url = `${BACKEND_URL}${endpoint}`;
     const res = await fetch(url, {
         headers: { "Content-Type": "application/json" },
     });
 
     if (!res.ok) {
+        if (notFoundAsResponse && res.status === 404) {
+            throw new Response(null, { status: 404, statusText: "Not Found" });
+        }
         throw new Error(
             `Server fetch failed: ${res.status} ${res.statusText} for ${url}`,
         );
@@ -83,4 +87,15 @@ export async function getPublishedLegalPages(): Promise<LegalPage[]> {
 
 export async function getPublishedLegalPage(id: string): Promise<LegalPage> {
     return fetchJson(`/public/legal/${encodeURIComponent(id)}`);
+}
+
+/** Subvenciones publicadas (todas, o las de un año concreto con `year`). */
+export async function getPublicSubsidies(year?: number): Promise<Subsidy[]> {
+    const query = year != null ? `?year=${year}` : "";
+    return fetchJson(`/public/subsidies${query}`);
+}
+
+/** Subvención publicada por id; el backend responde 404 si no está publicada. */
+export async function getPublicSubsidy(id: string): Promise<Subsidy> {
+    return fetchJson(`/public/subsidies/${encodeURIComponent(id)}`, true);
 }

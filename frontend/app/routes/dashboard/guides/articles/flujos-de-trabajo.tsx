@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faClipboardCheck, faShieldHalved, faLink, faCheckCircle, faTriangleExclamation, faCubes, faCalendarDays, faEnvelopesBulk } from "@fortawesome/free-solid-svg-icons";
+import { faArrowRight, faClipboardCheck, faShieldHalved, faLink, faCheckCircle, faTriangleExclamation, faCubes, faCalendarDays, faEnvelopesBulk } from "@fortawesome/free-solid-svg-icons";
 
 export function GuideFlujosDeTrabajo() {
     return (
@@ -107,7 +107,7 @@ export function GuideFlujosDeTrabajo() {
                         Estos botones solo aparecen si tienes permisos de administración sobre pedidos.
                     </p>
                     <p className="mt-2 text-sm">
-                        <a href="/mi-espacio/admin/guias/pedidos" className="text-yambo-green-600 hover:underline font-medium">Ver la guía completa de pedidos con capturas paso a paso →</a>
+                        <a href="/mi-espacio/admin/guias/pedidos" className="inline-flex items-center gap-1.5 text-yambo-green-600 hover:underline font-medium">Ver la guía completa de pedidos con capturas paso a paso<FontAwesomeIcon icon={faArrowRight} className="w-3 h-3" /></a>
                     </p>
                 </section>
 

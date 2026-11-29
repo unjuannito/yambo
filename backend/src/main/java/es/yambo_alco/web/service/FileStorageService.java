@@ -70,6 +70,22 @@ public class FileStorageService {
     }
 
     /**
+     * Store content that did not arrive as an upload (e.g. moved out of the database),
+     * named like {@link #store(MultipartFile)} would name {@code originalFilename}.
+     */
+    public String store(byte[] content, String originalFilename) {
+        String storedName = generateUniqueStoredName(
+                sanitize(getBaseName(originalFilename)), getExtension(originalFilename));
+        try {
+            Files.write(uploadPath.resolve(storedName), content);
+            log.info("Stored file: {} -> {}", originalFilename, storedName);
+            return storedName;
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to store file: " + originalFilename, e);
+        }
+    }
+
+    /**
      * Delete a file from disk by its stored name.
      */
     public void delete(String storedName) {

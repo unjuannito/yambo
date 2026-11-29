@@ -112,4 +112,9 @@
     <include file="db/changelog/changes/101-staff-photo-edit.xml"/>
     <include file="db/changelog/changes/102-public-slugs.xml"/>
     <include file="db/changelog/changes/103-home-share-card.xml"/>
+    <include file="db/changelog/changes/104-subsidies.xml"/>
+    <include file="db/changelog/changes/105-subsidy-logos.xml"/>
+    <include file="db/changelog/changes/106-subsidy-activity.xml"/>
+    <include file="db/changelog/changes/107-subsidy-logo-uploads.xml"/>
+    <include file="db/changelog/changes/108-subsidy-slug.xml"/>
 </databaseChangeLog>

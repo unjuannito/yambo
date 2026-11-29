@@ -60,7 +60,9 @@ describe("ActivityCard - avatar del responsable (#118)", () => {
         const name = screen.getByText("Paula Neira");
         expect(name).toHaveClass("min-w-0", "truncate");
 
-        // El bloque del responsable ocupa el espacio libre (flex-1) y los botones se alinean a la derecha.
-        expect(name.parentElement).toHaveClass("flex-1", "min-w-0");
+        // El bloque del responsable ocupa el espacio libre pero no baja de un ancho mínimo:
+        // en tarjetas estrechas los botones pasan a la línea siguiente en vez de taparlo.
+        expect(name.parentElement).toHaveClass("flex-1", "min-w-[8rem]");
+        expect(name.parentElement?.parentElement).toHaveClass("flex-wrap");
     });
 });

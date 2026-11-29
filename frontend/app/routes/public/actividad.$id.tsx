@@ -4,13 +4,14 @@ import { getSiteUrl } from "~/utils/env.server";
 import { activityJsonLd, breadcrumbJsonLd } from "~/utils/jsonld";
 import { buildMeta, isIndexableActivity, metaDescription } from "~/utils/seo";
 import type { Route } from "./+types/actividad.$id";
-import type { Activity } from "~/types/activity";
+import type { Activity, ActivityFunding } from "~/types/activity";
+import { formatAmount } from "~/services/subsidyService";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faShareNodes, faCalendarDays, faMapPin, faEuroSign, faTag, faBell } from "@fortawesome/free-solid-svg-icons";
+import { faShareNodes, faCalendarDays, faMapPin, faEuroSign, faTag, faBell, faCoins } from "@fortawesome/free-solid-svg-icons";
 import toast from "react-hot-toast";
 import { useState } from "react";
 import { publicService } from "~/services/publicService";
-import { activityPath } from "~/utils/publicPaths";
+import { activityPath, subsidyPath } from "~/utils/publicPaths";
 import { ResponsiveImage } from "~/components/common/ResponsiveImage";
 import { activityCardVersion, shareImagePaths } from "~/utils/shareCards";
 
@@ -88,6 +89,38 @@ export function meta({ data }: Route.MetaArgs) {
             ]),
         },
     ];
+}
+
+/** Una tarjeta "Financiado por" por cada subvención publicada que paga parte de la actividad. */
+function FundingCards({ fundings, className }: { fundings?: ActivityFunding[]; className: string }) {
+    const { t } = useTranslation();
+    if (!fundings?.length) return null;
+    return (
+        <>
+            {fundings.map((funding) => (
+                <a
+                    key={funding.subsidyId}
+                    href={subsidyPath({ id: funding.subsidyId, slug: funding.subsidySlug })}
+                    className={`group block bg-white rounded-2xl shadow-sm border border-gray-100 hover-lift transition-all ${className}`}
+                >
+                    <div className="flex items-center gap-3 md:gap-4">
+                        <div className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-yambo-green-50 flex items-center justify-center text-yambo-green-600 shrink-0">
+                            <FontAwesomeIcon icon={faCoins} className="w-4 h-4 md:w-5 md:h-5" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{t('public.activityFundedBy')}</p>
+                            <p className="text-sm md:text-base font-bold text-yambo-black group-hover:text-yambo-green-600 transition-colors">
+                                {funding.subsidyTitle}
+                            </p>
+                        </div>
+                        <p className="text-base md:text-lg font-extrabold text-yambo-green-700 whitespace-nowrap">
+                            {formatAmount(funding.amount)}
+                        </p>
+                    </div>
+                </a>
+            ))}
+        </>
+    );
 }
 
 export default function ActivityDetail() {
@@ -278,6 +311,8 @@ export default function ActivityDetail() {
                             )}
                         </div>
                     </div>
+
+                    <FundingCards fundings={activity.fundings} className="p-6 mb-6" />
 
                     {/* Description */}
                     {activity.description && (
@@ -470,6 +505,8 @@ export default function ActivityDetail() {
                             )}
                         </div>
                     </div>
+
+                    <FundingCards fundings={activity.fundings} className="p-5 mb-5" />
 
                     {/* Description — mobile */}
                     {activity.description && (

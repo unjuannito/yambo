@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { fireConfetti } from "~/utils/confetti";
 import SectionWrapper from "~/components/home/SectionWrapper";
 import { ResponsiveImage } from "~/components/common/ResponsiveImage";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faArrowRight } from "@fortawesome/free-solid-svg-icons";
 
 interface AboutBullet {
     icon: string;
@@ -131,7 +133,8 @@ export default function AboutUs({ title, intro, bulletsJson, image, sectionIndex
                             href="/proyectos"
                             className="inline-flex items-center gap-1 text-yambo-green-600 text-sm font-semibold hover:text-yambo-green-700 mt-4 transition-colors"
                         >
-                            {t("common.showMore")} →
+                            {t("common.showMore")}
+                            <FontAwesomeIcon icon={faArrowRight} className="w-3 h-3" />
                         </a>
                     </div>
 
