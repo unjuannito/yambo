@@ -272,9 +272,10 @@ export default function ActivityCard({ activity, expanded, onToggle, compact }: 
                 )}
 
                 {/* Spacer + Footer */}
-                <div className="mt-auto flex items-center gap-2 pt-2">
+                {/* Wraps in narrow cards so the manager name and the buttons never overlap or overflow */}
+                <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
                     {activity.manager ? (
-                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <div className="flex min-w-[8rem] flex-1 items-center gap-2">
                             {activity.manager.photo ? (
                                 <ResponsiveImage
                                     src={activity.manager.photo}
@@ -299,10 +300,10 @@ export default function ActivityCard({ activity, expanded, onToggle, compact }: 
                             </span>
                         </div>
                     ) : (
-                        <div />
+                        <div className="flex-1" />
                     )}
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2">
                         {activity.description && (
                             <span
                                 onClick={onToggle}
