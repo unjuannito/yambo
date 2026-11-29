@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { redirect, useLoaderData } from "react-router";
 import { useTranslation } from "react-i18next";
-import SubsidyCard from "~/components/public/SubsidyCard";
+import ProjectSubsidySpotlight from "~/components/public/ProjectSubsidySpotlight";
 import { projectPlacementKey, subsidiesForProject } from "~/services/subsidyService";
 import { getProjectDetail, getPublicSubsidies } from "~/services/publicService.server";
 import type { ProjectDetail, StaffMember, ProjectGroupDetail } from "~/services/publicService";
@@ -12,7 +12,7 @@ import { getSiteUrl } from "~/utils/env.server";
 import { projectJsonLd, breadcrumbJsonLd } from "~/utils/jsonld";
 import { buildMeta, metaDescription } from "~/utils/seo";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faEnvelope, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
+import { faEnvelope, faMagnifyingGlass, faUserGroup, faLayerGroup } from "@fortawesome/free-solid-svg-icons";
 import { projectPath } from "~/utils/publicPaths";
 import { ResponsiveImage } from "~/components/common/ResponsiveImage";
 import { projectCardVersion, shareImagePaths } from "~/utils/shareCards";
@@ -142,47 +142,80 @@ export default function Proyecto() {
           {t('public.projectBackToList')}
         </a>
 
-        {/* Project header */}
+        {/* Project hero */}
         <div className="mb-8 fade-up">
-          <div className="flex items-center gap-3 mb-2">
-            <h1 className="text-4xl font-extrabold text-yambo-black font-display"
-              style={project.signatureColor ? { textDecorationLine: 'underline', textDecorationColor: project.signatureColor, textUnderlineOffset: '6px', textDecorationThickness: '3px' } : undefined}
-            >{project.name}</h1>
-            {project.season && (
-              <span className="text-sm font-semibold px-3 py-1 rounded-full [background-color:var(--pc-bg)] [color:var(--pc-text)]">
-                {project.season}
-              </span>
-            )}
-          </div>
+          {project.image ? (
+            <div className="relative w-full h-64 sm:h-80 md:h-[22rem] rounded-3xl overflow-hidden mb-6 shadow-lg">
+              <ResponsiveImage
+                src={project.image}
+                alt={project.name}
+                className="w-full h-full object-cover"
+                sizes="(min-width: 1024px) 1024px, 100vw"
+                priority
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8 flex items-center gap-3 flex-wrap">
+                <h1 className="text-3xl sm:text-5xl font-extrabold text-white font-display drop-shadow-sm">
+                  {project.name}
+                </h1>
+                {project.season && (
+                  <span className="text-sm font-semibold px-3 py-1 rounded-full bg-white/95 [color:var(--pc-text)]">
+                    {project.season}
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3 mb-2 flex-wrap">
+              <h1 className="text-4xl font-extrabold text-yambo-black font-display"
+                style={project.signatureColor ? { textDecorationLine: 'underline', textDecorationColor: project.signatureColor, textUnderlineOffset: '6px', textDecorationThickness: '3px' } : undefined}
+              >{project.name}</h1>
+              {project.season && (
+                <span className="text-sm font-semibold px-3 py-1 rounded-full [background-color:var(--pc-bg)] [color:var(--pc-text)]">
+                  {project.season}
+                </span>
+              )}
+            </div>
+          )}
           {project.description && (
             <p className="text-gray-500 text-lg max-w-3xl text-justify whitespace-pre-line">{project.description}</p>
+          )}
+
+          {(allStaff.length > 0 || namedGroups.length > 0) && (
+            <div className="flex flex-wrap items-center gap-2 mt-4">
+              {allStaff.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-full bg-gray-100 text-gray-600">
+                  <FontAwesomeIcon icon={faUserGroup} className="w-3.5 h-3.5" />
+                  {t("public.projectTeamCount", { count: allStaff.length })}
+                </span>
+              )}
+              {namedGroups.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-full bg-gray-100 text-gray-600">
+                  <FontAwesomeIcon icon={faLayerGroup} className="w-3.5 h-3.5" />
+                  {t("public.projectGroupsCount", { count: namedGroups.length })}
+                </span>
+              )}
+            </div>
           )}
         </div>
 
         {subsidies.length > 0 && (
-          <section className="mb-10" aria-labelledby="project-subsidies-heading">
-            <h2 id="project-subsidies-heading" className="mb-4 font-display text-2xl font-bold text-yambo-black">
+          <section className="mb-10 fade-up" style={{ animationDelay: "0.1s" }} aria-labelledby="project-subsidies-heading">
+            <h2 id="project-subsidies-heading" className="mb-1 font-display text-2xl font-bold text-yambo-black">
               {t("public.projectSubsidies")}
             </h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {subsidies.map((subsidy) => (
-                <SubsidyCard key={subsidy.id} subsidy={subsidy} placementKey={projectPlacementKey(project.id)} />
+            <p className="text-gray-400 text-sm mb-4">{t("public.projectSubsidiesDesc")}</p>
+            <div className="space-y-4">
+              {subsidies.map((subsidy, index) => (
+                <ProjectSubsidySpotlight
+                  key={subsidy.id}
+                  subsidy={subsidy}
+                  placementKey={projectPlacementKey(project.id)}
+                  delayMs={index * 60}
+                />
               ))}
             </div>
           </section>
-        )}
-
-        {/* Project image */}
-        {project.image && (
-          <div className="w-full h-64 md:h-80 rounded-3xl overflow-hidden mb-10 shadow-lg fade-up" style={{ animationDelay: "0.1s" }}>
-            <ResponsiveImage
-              src={project.image}
-              alt={project.name}
-              className="w-full h-full object-cover"
-              sizes="(min-width: 1024px) 1024px, 100vw"
-              priority
-            />
-          </div>
         )}
 
         {/* Coordination email (project-specific, independent from the staff list) */}

@@ -1,7 +1,7 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowDown, faArrowUp, faXmark } from "@fortawesome/free-solid-svg-icons";
 import type { SubsidyLogo } from "~/services/subsidyService";
-import { subsidyLogoUrl } from "~/services/subsidyService";
+import { ResponsiveImage } from "~/components/common/ResponsiveImage";
 
 interface LogoPickerProps {
     /** Biblioteca completa de logos reutilizables. */
@@ -49,9 +49,11 @@ export function LogoPicker({ logos, selectedIds, onChange, max = 12, disabled = 
                                 key={logo.id}
                                 className="flex items-center gap-2 bg-gray-50 border border-gray-100 rounded-xl px-2.5 py-1.5"
                             >
-                                <img
-                                    src={subsidyLogoUrl(logo.id)}
+                                <ResponsiveImage
+                                    src={logo.imageUrl ?? ""}
                                     alt={logo.alt}
+                                    sizes="32px"
+                                    maxWidth={160}
                                     className="w-8 h-8 object-contain bg-white rounded-md border border-gray-100"
                                 />
                                 <span className="flex-1 text-sm text-gray-700 truncate">{logo.alt}</span>
@@ -107,7 +109,13 @@ export function LogoPicker({ logos, selectedIds, onChange, max = 12, disabled = 
                                 onClick={() => onChange([...selectedIds, logo.id])}
                                 className="flex items-center gap-1.5 border border-gray-200 rounded-full pl-1 pr-2.5 py-1 text-xs text-gray-700 hover:border-yambo-green-400 hover:bg-yambo-green-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                             >
-                                <img src={subsidyLogoUrl(logo.id)} alt="" className="w-5 h-5 object-contain" />
+                                <ResponsiveImage
+                                    src={logo.imageUrl ?? ""}
+                                    alt=""
+                                    sizes="20px"
+                                    maxWidth={160}
+                                    className="w-5 h-5 object-contain"
+                                />
                                 {logo.alt}
                             </button>
                         ))}

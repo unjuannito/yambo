@@ -8,12 +8,20 @@ import ButtonComponent from "~/components/common/forms/ButtonComponent";
 import InputComponent from "~/components/common/forms/InputComponent";
 import SelectComponent from "~/components/common/forms/SelectComponent";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCoins, faLock, faPlus } from "@fortawesome/free-solid-svg-icons";
+import {
+    faCoins,
+    faLock,
+    faPlus,
+    faDiagramProject,
+    faLocationDot,
+    faImages,
+    faXmark,
+    faCalendarCheck,
+} from "@fortawesome/free-solid-svg-icons";
 import toast from "react-hot-toast";
 import { getErrorMessage } from "~/types/error";
 import {
     subsidyService,
-    subsidyLogoUrl,
     ARCHIVE_PLACEMENT,
     HOME_PLACEMENT,
     projectPlacementKey,
@@ -22,9 +30,13 @@ import {
     type SubsidyLogo,
     type SubsidyPlacement,
     type SubsidyInput,
+    type SubsidyActivityAmount,
 } from "~/services/subsidyService";
 import { projectService, type Project } from "~/services/projectService";
+import { activityService } from "~/services/activityService";
+import type { Activity } from "~/types/activity";
 import { LogoPicker } from "~/components/admin/subsidies/LogoPicker";
+import { ResponsiveImage } from "~/components/common/ResponsiveImage";
 
 export function meta() {
     return [
@@ -42,6 +54,8 @@ interface SubsidyFormState {
     status: SubsidyStatus;
     projectIds: string[];
     placements: Record<string, SubsidyPlacement>;
+    /** Importe asignado a cada actividad (string de input); vacío = no financiada. */
+    activityAmounts: Record<string, string>;
 }
 
 type FormMode =
@@ -72,6 +86,7 @@ const emptyForm = (): SubsidyFormState => ({
     status: "DRAFT",
     projectIds: [],
     placements: {},
+    activityAmounts: {},
 });
 
 const formFromSubsidy = (subsidy: Subsidy): SubsidyFormState => {
@@ -86,6 +101,10 @@ const formFromSubsidy = (subsidy: Subsidy): SubsidyFormState => {
         placements[projectPlacementKey(pid)] =
             subsidy.placements[projectPlacementKey(pid)] ?? defaultPlacement();
     });
+    const activityAmounts: Record<string, string> = {};
+    (subsidy.activities ?? []).forEach(a => {
+        activityAmounts[a.activityId] = String(a.amount);
+    });
     return {
         title: subsidy.title,
         year: String(subsidy.year),
@@ -95,6 +114,7 @@ const formFromSubsidy = (subsidy: Subsidy): SubsidyFormState => {
         status: subsidy.status,
         projectIds: [...subsidy.projectIds],
         placements,
+        activityAmounts,
     };
 };
 
@@ -138,6 +158,10 @@ function SubsidiesAdmin() {
     const [uploadingLogo, setUploadingLogo] = useState(false);
     const logoFileInput = useRef<HTMLInputElement>(null);
 
+    // Actividades de los proyectos seleccionados (para repartir el importe)
+    const [projectActivities, setProjectActivities] = useState<Activity[]>([]);
+    const [loadingActivities, setLoadingActivities] = useState(false);
+
     const loadAll = useCallback(async () => {
         try {
             setLoading(true);
@@ -175,6 +199,49 @@ function SubsidiesAdmin() {
         (id: string) => projects.find(p => p.id === id)?.name ?? id,
         [projects]
     );
+
+    // Carga las actividades de los proyectos seleccionados cada vez que cambian,
+    // y descarta los importes de actividades que ya no pertenecen a ninguno.
+    useEffect(() => {
+        if (mode.kind === "list" || form.projectIds.length === 0) {
+            setProjectActivities([]);
+            return;
+        }
+        let cancelled = false;
+        setLoadingActivities(true);
+        Promise.all(
+            form.projectIds.map(pid => activityService.getActivities(0, 200, undefined, undefined, undefined, pid))
+        )
+            .then(pages => {
+                if (cancelled) return;
+                const activities = pages.flatMap(p => p.content);
+                setProjectActivities(activities);
+                const validIds = new Set(activities.map(a => a.id));
+                setForm(prev => {
+                    const activityAmounts = Object.fromEntries(
+                        Object.entries(prev.activityAmounts).filter(([id]) => validIds.has(id))
+                    );
+                    return { ...prev, activityAmounts };
+                });
+            })
+            .catch(() => {
+                if (!cancelled) setProjectActivities([]);
+            })
+            .finally(() => {
+                if (!cancelled) setLoadingActivities(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [mode.kind, form.projectIds.join(",")]);
+
+    const setActivityAmount = (activityId: string, value: string) => {
+        setForm(prev => ({
+            ...prev,
+            activityAmounts: { ...prev.activityAmounts, [activityId]: value },
+        }));
+    };
 
     // ── Formulario ──
 
@@ -258,6 +325,17 @@ function SubsidiesAdmin() {
             placements[key] = form.placements[key] ?? defaultPlacement();
         });
 
+        const activities: SubsidyActivityAmount[] = [];
+        for (const [activityId, value] of Object.entries(form.activityAmounts)) {
+            if (!value.trim()) continue;
+            const activityAmount = Number(value);
+            if (!Number.isFinite(activityAmount) || activityAmount <= 0) {
+                toast.error("El importe de cada actividad debe ser un número mayor que 0");
+                return;
+            }
+            activities.push({ activityId, amount: activityAmount });
+        }
+
         const input: SubsidyInput = {
             title: form.title.trim(),
             year,
@@ -267,6 +345,7 @@ function SubsidiesAdmin() {
             status: form.status,
             projectIds: [...form.projectIds],
             placements,
+            activities,
         };
 
         setSaving(true);
@@ -301,6 +380,7 @@ function SubsidiesAdmin() {
                 status,
                 projectIds: subsidy.projectIds,
                 placements: subsidy.placements,
+                activities: subsidy.activities,
             });
             toast.success(
                 status === "PUBLISHED" ? "Subvención publicada" : "Subvención retirada"
@@ -317,15 +397,15 @@ function SubsidiesAdmin() {
 
     const handleUploadLogo = async () => {
         if (!pendingFile) {
-            toast.error("Elige una imagen para el logo (PNG o JPEG)");
+            toast.error("Elige una imagen para el logo (PNG, JPEG o WebP)");
             return;
         }
         if (!logoAlt.trim()) {
             toast.error("Indica un texto alternativo para el logo");
             return;
         }
-        if (!/^image\/(png|jpeg)$/i.test(pendingFile.type)) {
-            toast.error("El logo debe ser una imagen PNG o JPEG");
+        if (!/^image\/(png|jpeg|webp)$/i.test(pendingFile.type)) {
+            toast.error("El logo debe ser una imagen PNG, JPEG o WebP");
             return;
         }
         if (pendingFile.size > 2_000_000) {
@@ -388,7 +468,8 @@ function SubsidiesAdmin() {
     const renderForm = () => (
         <div className="space-y-6">
             <section className="bg-white rounded-2xl border border-gray-100 p-6 space-y-4">
-                <h2 className="text-xl font-bold font-display text-yambo-black">
+                <h2 className="text-xl font-bold font-display text-yambo-black flex items-center gap-2">
+                    <FontAwesomeIcon icon={faCoins} className="w-4 h-4 text-yambo-green-500" />
                     {mode.kind === "edit" ? "Editar subvención" : "Nueva subvención"}
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -457,41 +538,103 @@ function SubsidiesAdmin() {
             </section>
 
             <section className="bg-white rounded-2xl border border-gray-100 p-6 space-y-3">
-                <h2 className="text-xl font-bold font-display text-yambo-black">Proyectos</h2>
+                <h2 className="text-xl font-bold font-display text-yambo-black flex items-center gap-2">
+                    <FontAwesomeIcon icon={faDiagramProject} className="w-4 h-4 text-yambo-purple-500" />
+                    Proyectos
+                </h2>
                 <p className="text-sm text-gray-400">
                     Selecciona los proyectos asociados. Sin proyectos, la subvención es general y no se
                     vincula a ninguno.
                 </p>
-                <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
-                    <input
-                        type="checkbox"
-                        checked={isGeneral}
-                        onChange={() => clearProjects()}
-                        className="rounded border-gray-300 text-yambo-green-600 focus:ring-yambo-green-500"
-                    />
-                    General (sin proyecto)
-                </label>
+                {isGeneral ? (
+                    <p className="text-sm font-medium text-yambo-purple-600 bg-yambo-purple-50 rounded-xl px-3 py-2 inline-flex items-center gap-2">
+                        General (sin proyecto)
+                    </p>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={clearProjects}
+                        className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-red-600 transition-colors"
+                    >
+                        <FontAwesomeIcon icon={faXmark} className="w-3 h-3" />
+                        Quitar selección (volver a general)
+                    </button>
+                )}
                 {projects.length === 0 ? (
                     <p className="text-sm text-gray-400">No hay proyectos disponibles.</p>
                 ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {projects.map(project => (
-                            <label key={project.id} className="flex items-center gap-2 text-sm text-gray-700">
-                                <input
-                                    type="checkbox"
-                                    checked={form.projectIds.includes(project.id)}
-                                    onChange={() => toggleProject(project.id)}
-                                    className="rounded border-gray-300 text-yambo-green-600 focus:ring-yambo-green-500"
-                                />
-                                {project.name}
-                            </label>
-                        ))}
+                    <div className="flex flex-wrap gap-2">
+                        {projects.map(project => {
+                            const selected = form.projectIds.includes(project.id);
+                            return (
+                                <button
+                                    key={project.id}
+                                    type="button"
+                                    onClick={() => toggleProject(project.id)}
+                                    aria-pressed={selected}
+                                    className={`px-3.5 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+                                        selected
+                                            ? "bg-yambo-green-600 border-yambo-green-600 text-white"
+                                            : "bg-white border-gray-200 text-gray-700 hover:border-yambo-green-400 hover:bg-yambo-green-50"
+                                    }`}
+                                >
+                                    {project.name}
+                                </button>
+                            );
+                        })}
                     </div>
                 )}
             </section>
 
+            {!isGeneral && (
+                <section className="bg-white rounded-2xl border border-gray-100 p-6 space-y-3">
+                    <h2 className="text-xl font-bold font-display text-yambo-black flex items-center gap-2">
+                        <FontAwesomeIcon icon={faCalendarCheck} className="w-4 h-4 text-yambo-purple-500" />
+                        Actividades
+                    </h2>
+                    <p className="text-sm text-gray-400">
+                        Reparte (opcionalmente) el importe entre actividades concretas de los proyectos
+                        seleccionados. Deja el campo vacío si la actividad no recibe una parte específica.
+                    </p>
+                    {loadingActivities ? (
+                        <p className="text-sm text-gray-400">Cargando actividades...</p>
+                    ) : projectActivities.length === 0 ? (
+                        <p className="text-sm text-gray-400">
+                            Los proyectos seleccionados no tienen actividades todavía.
+                        </p>
+                    ) : (
+                        <div className="divide-y divide-gray-100">
+                            {projectActivities.map(activity => (
+                                <div key={activity.id} className="flex items-center justify-between gap-4 py-2.5">
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-semibold text-yambo-black truncate">{activity.name}</p>
+                                        {activity.project && (
+                                            <p className="text-xs text-gray-400">{activity.project.name}</p>
+                                        )}
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        <input
+                                            type="number"
+                                            min="0.01"
+                                            step="0.01"
+                                            value={form.activityAmounts[activity.id] ?? ""}
+                                            onChange={e => setActivityAmount(activity.id, e.target.value)}
+                                            placeholder="0.00"
+                                            aria-label={`Importe para ${activity.name}`}
+                                            className="w-28 px-3 py-1.5 border border-gray-200 rounded-lg text-sm text-right focus:ring-2 focus:ring-yambo-green-300 focus:border-yambo-green-400 outline-none"
+                                        />
+                                        <span className="text-sm text-gray-400">€</span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </section>
+            )}
+
             <section className="space-y-4">
-                <h2 className="text-xl font-bold font-display text-yambo-black">
+                <h2 className="text-xl font-bold font-display text-yambo-black flex items-center gap-2">
+                    <FontAwesomeIcon icon={faLocationDot} className="w-4 h-4 text-yambo-purple-500" />
                     Ubicaciones y logos
                 </h2>
                 <p className="text-sm text-gray-400">
@@ -655,10 +798,13 @@ function SubsidiesAdmin() {
 
     const renderLogoLibrary = () => (
         <section className="bg-white rounded-2xl border border-gray-100 p-6 space-y-4">
-            <h2 className="text-xl font-bold font-display text-yambo-black">Biblioteca de logos</h2>
+            <h2 className="text-xl font-bold font-display text-yambo-black flex items-center gap-2">
+                <FontAwesomeIcon icon={faImages} className="w-4 h-4 text-yambo-purple-500" />
+                Biblioteca de logos
+            </h2>
             <p className="text-sm text-gray-400">
-                Logos reutilizables que puedes mostrar junto a las subvenciones. PNG o JPEG, máximo 2 MB
-                y 1600 × 1600 píxeles; el backend los normaliza a PNG.
+                Logos reutilizables que puedes mostrar junto a las subvenciones. PNG, JPEG o WebP, máximo
+                2 MB; se suben como el resto de imágenes y se sirven redimensionados en WebP.
             </p>
             <RequirePermission permission={{ obj: "settings", action: "update" }} redirect={false}>
                 <div className="flex flex-wrap items-end gap-3">
@@ -676,7 +822,7 @@ function SubsidiesAdmin() {
                             type="file"
                             ref={logoFileInput}
                             disabled={uploadingLogo}
-                            accept="image/png,image/jpeg"
+                            accept="image/png,image/jpeg,image/webp"
                             aria-label="Imagen del logo"
                             onChange={e => setPendingFile(e.target.files?.[0] ?? null)}
                             className="text-sm text-gray-600 file:mr-2 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-yambo-green-100 file:text-yambo-green-700 file:font-medium"
@@ -696,9 +842,11 @@ function SubsidiesAdmin() {
                             key={logo.id}
                             className="flex items-center gap-2.5 border border-gray-100 rounded-xl p-2.5"
                         >
-                            <img
-                                src={subsidyLogoUrl(logo.id)}
+                            <ResponsiveImage
+                                src={logo.imageUrl ?? ""}
                                 alt={logo.alt}
+                                sizes="40px"
+                                maxWidth={160}
                                 className="w-10 h-10 object-contain bg-gray-50 rounded-lg"
                             />
                             <span className="text-sm text-gray-700 truncate">{logo.alt}</span>

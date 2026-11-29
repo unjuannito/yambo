@@ -3,18 +3,14 @@ import { describe, it, expect, vi } from "vitest";
 import { LogoPicker } from "./LogoPicker";
 import type { SubsidyLogo } from "~/services/subsidyService";
 
-vi.mock("~/services/subsidyService", () => ({
-    subsidyLogoUrl: (id: string) => `/api/public/subsidy-logos/${id}`,
-}));
-
 vi.mock("@fortawesome/react-fontawesome", () => ({
     FontAwesomeIcon: () => null,
 }));
 
 const LOGOS: SubsidyLogo[] = [
-    { id: "logo-a", alt: "Ayuntamiento" },
-    { id: "logo-b", alt: "Imagina" },
-    { id: "logo-c", alt: "Caja Rural" },
+    { id: "logo-a", alt: "Ayuntamiento", imageUrl: "/uploads/ayuntamiento_a.png" },
+    { id: "logo-b", alt: "Imagina", imageUrl: "/uploads/imagina_b.png" },
+    { id: "logo-c", alt: "Caja Rural", imageUrl: "/uploads/caja-rural_c.png" },
 ];
 
 describe("LogoPicker", () => {
@@ -35,8 +31,8 @@ describe("LogoPicker", () => {
         expect(selectedAlts).toEqual(["Imagina", "Ayuntamiento"]);
 
         // Miniaturas públicas de la biblioteca.
-        expect(screen.getByAltText("Imagina").getAttribute("src")).toBe("/api/public/subsidy-logos/logo-b");
-        expect(screen.getByAltText("Ayuntamiento").getAttribute("src")).toBe("/api/public/subsidy-logos/logo-a");
+        expect(screen.getByAltText("Imagina").getAttribute("src")).toBe("/uploads/imagina_b.png");
+        expect(screen.getByAltText("Ayuntamiento").getAttribute("src")).toBe("/uploads/ayuntamiento_a.png");
 
         // Solo queda disponible el logo no seleccionado.
         expect(screen.getByRole("button", { name: "Añadir Caja Rural" })).toBeInTheDocument();

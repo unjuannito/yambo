@@ -31,6 +31,13 @@ export const ACTIVITY_STATUS_OPTIONS: { value: string; label: string }[] = [
     { value: ActivityStatus.CANCELLED, label: "Cancelada" },
 ];
 
+/** Subvención (publicada) que financia una actividad, y la parte que le corresponde. */
+export interface ActivityFunding {
+    subsidyId: string;
+    subsidyTitle: string;
+    amount: number;
+}
+
 export interface Activity {
     id: string;
     /** Nombre legible para la URL pública; solo lo envían los endpoints públicos. */
@@ -47,4 +54,6 @@ export interface Activity {
     project: ActivityProject | null;
     manager: ActivityManager | null;
     waitlistCount: number;
+    /** Solo en los endpoints públicos: subvenciones publicadas que financian la actividad. */
+    fundings?: ActivityFunding[];
 }
