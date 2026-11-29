@@ -154,19 +154,19 @@ export default function ActivityCard({ activity, expanded, onToggle, compact }: 
         <article className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-lg transition-all duration-300 hover-lift group flex flex-row">
             {/* Left: Image thumbnail */}
             {imageSrc ? (
-                <a href={detailUrl} className="shrink-0">
-                    <div className="w-36 sm:w-40 md:w-48 lg:w-48 aspect-[9/16] overflow-hidden bg-yambo-black">
-                        <ResponsiveImage
-                            src={imageSrc}
-                            alt={activity.name}
-                            className="w-full h-full object-contain"
-                            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                            maxWidth={1200}
-                        />
-                    </div>
+                // Fills the card's full height (9:16 at minimum) so a taller text column leaves no gap below the poster
+                <a href={detailUrl} className="relative w-36 sm:w-40 md:w-48 shrink-0 self-stretch overflow-hidden bg-yambo-black">
+                    <div className="aspect-[9/16]" aria-hidden="true" />
+                    <ResponsiveImage
+                        src={imageSrc}
+                        alt={activity.name}
+                        className="absolute inset-0 w-full h-full object-contain"
+                        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                        maxWidth={1200}
+                    />
                 </a>
             ) : (
-                <div className="w-28 sm:w-36 md:w-44 lg:w-52 shrink-0 bg-yambo-purple-100 flex items-center justify-center p-4">
+                <div className="w-36 sm:w-40 md:w-48 shrink-0 bg-yambo-purple-100 flex items-center justify-center p-4">
                     <span className="text-2xl font-bold text-yambo-purple-300 font-display text-center leading-tight">
                         {activity.name.charAt(0)}
                     </span>
