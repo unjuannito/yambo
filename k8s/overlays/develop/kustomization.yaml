@@ -17,7 +17,7 @@ resources:
 images:
   - name: yambo-web-frontend
     newName: registry.cabrasky.net/yambo-web-frontend
-    newTag: "branch-develop-1b42411"
+    newTag: "branch-develop-e1bb946"
   - name: yambo-web-backend
     newName: registry.cabrasky.net/yambo-web-backend
     newTag: "branch-develop-1ad81a0"
