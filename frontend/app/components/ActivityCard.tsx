@@ -8,6 +8,7 @@ import {
     faMoon,
     faChevronDown,
     faArrowRight,
+    faCoins,
 } from "@fortawesome/free-solid-svg-icons";
 import { formatDateRange, stripMarkdown, getImageSrc } from "~/utils/activity-helpers";
 import { activityPath } from "~/utils/publicPaths";
@@ -36,6 +37,7 @@ export default function ActivityCard({ activity, expanded, onToggle, compact }: 
 
     const imageSrc = getImageSrc(activity);
     const detailUrl = activityPath(activity);
+    const subsidized = (activity.fundings?.length ?? 0) > 0;
 
     if (compact) {
         return (
@@ -115,6 +117,13 @@ export default function ActivityCard({ activity, expanded, onToggle, compact }: 
                         <p className="mt-2 text-sm font-extrabold text-yambo-green-700">
                             {activity.price.toFixed(2).replace(".", ",")} €
                         </p>
+                    )}
+
+                    {subsidized && (
+                        <span className="mt-1 inline-flex w-fit items-center gap-1 text-[11px] font-semibold text-yambo-green-600 bg-yambo-green-50 px-2 py-0.5 rounded-full">
+                            <FontAwesomeIcon icon={faCoins} className="h-2.5 w-2.5" />
+                            {t("public.activitySubsidized")}
+                        </span>
                     )}
 
                     {descriptionPreview && (
@@ -222,15 +231,23 @@ export default function ActivityCard({ activity, expanded, onToggle, compact }: 
                     )}
                 </div>
 
-                {activity.project && (
-                    <div className="mb-1.5">
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-yambo-purple-600 bg-yambo-purple-50 px-2.5 py-1 rounded-full">
-                            <FontAwesomeIcon
-                                icon={faTag}
-                                className="w-3 h-3"
-                            />
-                            {activity.project.name}
-                        </span>
+                {(activity.project || subsidized) && (
+                    <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                        {activity.project && (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-yambo-purple-600 bg-yambo-purple-50 px-2.5 py-1 rounded-full">
+                                <FontAwesomeIcon
+                                    icon={faTag}
+                                    className="w-3 h-3"
+                                />
+                                {activity.project.name}
+                            </span>
+                        )}
+                        {subsidized && (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-yambo-green-600 bg-yambo-green-50 px-2.5 py-1 rounded-full">
+                                <FontAwesomeIcon icon={faCoins} className="w-3 h-3" />
+                                {t("public.activitySubsidized")}
+                            </span>
+                        )}
                     </div>
                 )}
 

@@ -21,9 +21,14 @@ const { subsidyServiceMock, projectServiceMock, toastSuccessMock, toastErrorMock
         toastErrorMock: vi.fn(),
     }));
 
+const activityServiceMock = vi.hoisted(() => ({ getActivities: vi.fn() }));
+
+vi.mock("~/services/activityService", () => ({
+    activityService: activityServiceMock,
+}));
+
 vi.mock("~/services/subsidyService", () => ({
     subsidyService: subsidyServiceMock,
-    subsidyLogoUrl: (id: string) => `/api/public/subsidy-logos/${id}`,
     ARCHIVE_PLACEMENT: "archive",
     HOME_PLACEMENT: "home",
     projectPlacementKey: (projectId: string) => `project:${projectId}`,
@@ -128,8 +133,13 @@ const PROJECTS = [
 ];
 
 const LOGOS = [
-    { id: "logo-1", alt: "Ayuntamiento" },
-    { id: "logo-2", alt: "Imagina" },
+    { id: "logo-1", alt: "Ayuntamiento", imageUrl: "/uploads/ayuntamiento_1.png" },
+    { id: "logo-2", alt: "Imagina", imageUrl: "/uploads/imagina_2.png" },
+];
+
+const BARRIO_ACTIVITIES = [
+    { id: "ACT00001", name: "Juegos de verano", project: { id: "BARRIO01", name: "Barrio Norte" } },
+    { id: "ACT00002", name: "Acampada", project: { id: "BARRIO01", name: "Barrio Norte" } },
 ];
 
 const SUBSIDY_2025 = {
@@ -143,6 +153,7 @@ const SUBSIDY_2025 = {
     projectIds: ["BARRIO01"],
     placements: { home: { visible: true, logoIds: ["logo-1"] } },
     logos: [LOGOS[0]],
+    activities: [{ activityId: "ACT00001", amount: 500 }],
 };
 
 const SUBSIDY_2026 = {
@@ -166,7 +177,16 @@ describe("Subvenciones Route", () => {
         subsidyServiceMock.listLogos.mockResolvedValue(LOGOS);
         subsidyServiceMock.create.mockImplementation(async (input: any) => ({ ...input, id: "new-1" }));
         subsidyServiceMock.update.mockImplementation(async (_id: string, input: any) => ({ ...input, id: _id }));
-        subsidyServiceMock.uploadLogo.mockResolvedValue({ id: "logo-9", alt: "Nuevo logo" });
+        subsidyServiceMock.uploadLogo.mockResolvedValue({
+            id: "logo-9",
+            alt: "Nuevo logo",
+            imageUrl: "/uploads/nuevo-logo_9.png",
+        });
+        activityServiceMock.getActivities.mockImplementation(async (...args: unknown[]) => ({
+            content: args[5] === "BARRIO01" ? BARRIO_ACTIVITIES : [],
+            totalElements: 0,
+            totalPages: 1,
+        }));
         projectServiceMock.listProjects.mockResolvedValue({
             content: PROJECTS,
             page: { totalElements: 2, totalPages: 1, number: 0, size: 100 },
@@ -223,7 +243,7 @@ describe("Subvenciones Route", () => {
             .mockResolvedValueOnce({ content: [PROJECTS[1]], page: { totalPages: 2 } });
         render(<Subvenciones />);
         fireEvent.click(await screen.findByRole("button", { name: "Nueva subvención" }));
-        expect(screen.getByRole("checkbox", { name: "Jambo 2026" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Jambo 2026" })).toBeInTheDocument();
         expect(projectServiceMock.listProjects).toHaveBeenNthCalledWith(2, 1, 100);
     });
 
@@ -233,10 +253,11 @@ describe("Subvenciones Route", () => {
 
         fireEvent.click(await screen.findByRole("button", { name: "Nueva subvención" }));
 
-        // General (sin proyecto) marcado por defecto; al elegir un proyecto se desmarca.
-        expect(screen.getByRole("checkbox", { name: "General (sin proyecto)" })).toBeChecked();
-        fireEvent.click(screen.getByRole("checkbox", { name: "Barrio Norte" }));
-        expect(screen.getByRole("checkbox", { name: "General (sin proyecto)" })).not.toBeChecked();
+        // General (sin proyecto) por defecto; al elegir un proyecto deja de serlo.
+        expect(screen.getByText("General (sin proyecto)")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Barrio Norte" }));
+        expect(screen.getByRole("button", { name: "Barrio Norte" })).toHaveAttribute("aria-pressed", "true");
+        expect(screen.queryByText("General (sin proyecto)")).not.toBeInTheDocument();
 
         fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Subvención nueva" } });
         fireEvent.change(screen.getByLabelText("Año"), { target: { value: "2027" } });
@@ -274,6 +295,7 @@ describe("Subvenciones Route", () => {
                     archive: { visible: true, logoIds: [] },
                     "project:BARRIO01": { visible: true, logoIds: [] },
                 },
+                activities: [],
             });
         });
         expect(toastSuccessMock).toHaveBeenCalledWith("Subvención creada correctamente");
@@ -350,7 +372,11 @@ describe("Subvenciones Route", () => {
 
         expect((await screen.findByLabelText("Título")).getAttribute("value")).toBe("Ayuda 2025");
         expect((screen.getByLabelText("Año") as HTMLInputElement).value).toBe("2025");
-        expect(screen.getByRole("checkbox", { name: "Barrio Norte" })).toBeChecked();
+        expect(screen.getByRole("button", { name: "Barrio Norte" })).toHaveAttribute("aria-pressed", "true");
+
+        // El reparto guardado aparece en su actividad; se añade otra.
+        expect(await screen.findByLabelText("Importe para Juegos de verano")).toHaveValue(500);
+        fireEvent.change(screen.getByLabelText("Importe para Acampada"), { target: { value: "250.5" } });
 
         // La portada conserva el logo guardado.
         const homeCard = within(screen.getByRole("region", { name: "Ubicación Portada" }));
@@ -373,6 +399,10 @@ describe("Subvenciones Route", () => {
                         archive: { visible: true, logoIds: [] },
                         "project:BARRIO01": { visible: true, logoIds: [] },
                     }),
+                    activities: [
+                        { activityId: "ACT00001", amount: 500 },
+                        { activityId: "ACT00002", amount: 250.5 },
+                    ],
                 })
             );
         });
@@ -384,9 +414,7 @@ describe("Subvenciones Route", () => {
         await screen.findByText("Ayuda 2025");
 
         // Miniaturas de la biblioteca ya cargada.
-        expect(screen.getByAltText("Ayuntamiento").getAttribute("src")).toBe(
-            "/api/public/subsidy-logos/logo-1"
-        );
+        expect(screen.getByAltText("Ayuntamiento").getAttribute("src")).toBe("/uploads/ayuntamiento_1.png");
 
         const file = new File(["png-bytes"], "logo.png", { type: "image/png" });
         fireEvent.change(screen.getByLabelText("Imagen del logo"), { target: { files: [file] } });
@@ -396,10 +424,7 @@ describe("Subvenciones Route", () => {
         await waitFor(() => {
             expect(subsidyServiceMock.uploadLogo).toHaveBeenCalledWith(file, "Nuevo logo");
         });
-        expect(await screen.findByAltText("Nuevo logo")).toHaveAttribute(
-            "src",
-            "/api/public/subsidy-logos/logo-9"
-        );
+        expect(await screen.findByAltText("Nuevo logo")).toHaveAttribute("src", "/uploads/nuevo-logo_9.png");
         expect(toastSuccessMock).toHaveBeenCalledWith("Logo subido correctamente");
     });
 
@@ -412,6 +437,6 @@ describe("Subvenciones Route", () => {
         fireEvent.change(screen.getByLabelText("Imagen del logo"), { target: { files: [gif] } });
         fireEvent.click(screen.getByRole("button", { name: "Subir logo" }));
         expect(subsidyServiceMock.uploadLogo).not.toHaveBeenCalled();
-        expect(toastErrorMock).toHaveBeenCalledWith("El logo debe ser una imagen PNG o JPEG");
+        expect(toastErrorMock).toHaveBeenCalledWith("El logo debe ser una imagen PNG, JPEG o WebP");
     });
 });

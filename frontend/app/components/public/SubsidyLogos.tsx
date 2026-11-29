@@ -1,25 +1,28 @@
-import { subsidyLogoUrl, type SubsidyLogo } from "~/services/subsidyService";
+import type { SubsidyLogo } from "~/services/subsidyService";
+import { ResponsiveImage } from "~/components/common/ResponsiveImage";
 
 interface SubsidyLogosProps {
     logos: SubsidyLogo[];
     className?: string;
+    /** Tamaño de los logos: "sm" (listados) o "lg" (destacados de ficha de proyecto). */
+    size?: "sm" | "lg";
 }
 
-/**
- * Logos de apoyo elegidos para una ubicación de la subvención.
- * Los PNG se sirven en `/api/public/subsidy-logos/:id`.
- */
-export default function SubsidyLogos({ logos, className }: SubsidyLogosProps) {
-    if (logos.length === 0) return null;
+/** Logos de apoyo elegidos para una ubicación de la subvención. */
+export default function SubsidyLogos({ logos, className, size = "sm" }: SubsidyLogosProps) {
+    const shown = logos.filter((logo) => logo.imageUrl);
+    if (shown.length === 0) return null;
+    const large = size === "lg";
     return (
         <ul className={`flex flex-wrap items-center gap-4 ${className ?? ""}`} aria-label="Logos de apoyo">
-            {logos.map((logo) => (
+            {shown.map((logo) => (
                 <li key={logo.id} className="flex items-center justify-center bg-white rounded-xl border border-gray-100 shadow-sm px-3 py-2">
-                    <img
-                        src={subsidyLogoUrl(logo.id)}
+                    <ResponsiveImage
+                        src={logo.imageUrl!}
                         alt={logo.alt}
-                        loading="lazy"
-                        className="h-10 w-auto max-w-[140px] object-contain"
+                        sizes={large ? "180px" : "140px"}
+                        maxWidth={large ? 480 : 320}
+                        className={`w-auto object-contain ${large ? "h-14 max-w-[180px]" : "h-10 max-w-[140px]"}`}
                     />
                 </li>
             ))}

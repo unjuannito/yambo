@@ -1,4 +1,5 @@
 import { ApiService } from "./apiService";
+import { fileService } from "./fileService";
 import type { ActiveProject } from "./publicService";
 import { projectPath } from "~/utils/publicPaths";
 
@@ -16,15 +17,29 @@ export interface SubsidyPlacement {
     logoIds: string[];
 }
 
-/** Logo reutilizable de la biblioteca (imagen + texto alternativo). */
+/** Logo reutilizable de la biblioteca (imagen subida + texto alternativo). */
 export interface SubsidyLogo {
     id: string;
     alt: string;
+    /** URL de la imagen subida ("/uploads/..."); se sirve redimensionada en WebP. */
+    imageUrl: string | null;
+}
+
+/** Parte del importe total de la subvención asignada a una actividad concreta. */
+export interface SubsidyActivityAmount {
+    activityId: string;
+    amount: number;
+    /** Solo presentes al leer una subvención (no se envían al crear/actualizar). */
+    activityName?: string | null;
+    activitySlug?: string | null;
+    activityPublic?: boolean | null;
 }
 
 /** Subvención tal y como la devuelve el backend. */
 export interface Subsidy {
     id: string;
+    /** Nombre legible para la URL pública (`/subvenciones/nominativa-juventud-2026`). */
+    slug?: string | null;
     title: string;
     year: number;
     funder: string;
@@ -36,6 +51,8 @@ export interface Subsidy {
     placements: Record<string, SubsidyPlacement>;
     /** Logos referenciados por las ubicaciones de esta subvención. */
     logos: SubsidyLogo[];
+    /** Reparto del importe entre actividades concretas de sus proyectos. */
+    activities: SubsidyActivityAmount[];
 }
 
 /** Payload para crear (POST /admin/subsidies) o actualizar (PUT /admin/subsidies/:id). */
@@ -48,6 +65,7 @@ export interface SubsidyInput {
     status: SubsidyStatus;
     projectIds: string[];
     placements?: Record<string, SubsidyPlacement>;
+    activities?: SubsidyActivityAmount[];
 }
 
 export const ARCHIVE_PLACEMENT = "archive";
@@ -55,11 +73,6 @@ export const HOME_PLACEMENT = "home";
 
 export function projectPlacementKey(projectId: string): string {
     return `project:${projectId}`;
-}
-
-/** Miniatura pública de un logo de la biblioteca. */
-export function subsidyLogoUrl(logoId: string): string {
-    return `/api/public/subsidy-logos/${logoId}`;
 }
 
 export class SubsidyService extends ApiService {
@@ -83,17 +96,13 @@ export class SubsidyService extends ApiService {
         return await this.get<SubsidyLogo[]>("/admin/subsidy-logos");
     }
 
-    /** Sube un logo reutilizable (multipart: `file` PNG/JPEG + `alt`). */
+    /** Sube la imagen como el resto de archivos y la añade a la biblioteca de logos. */
     public async uploadLogo(file: File, alt: string): Promise<SubsidyLogo> {
-        const formData = new FormData();
-        formData.append("file", file);
-        formData.append("alt", alt);
-        const response = await this.axiosInstance.post<SubsidyLogo>(
+        const uploaded = await fileService.upload(file);
+        return await this.post<SubsidyLogo, { alt: string; imageUrl: string }>(
             "/admin/subsidy-logos",
-            formData,
-            { headers: { "Content-Type": "multipart/form-data" } }
+            { alt, imageUrl: uploaded.url }
         );
-        return response.data;
     }
 }
 
@@ -141,6 +150,13 @@ export function subsidiesForProject(subsidies: Subsidy[], projectId: string): Su
         (subsidy) =>
             subsidy.projectIds?.includes(projectId) && isPlacementVisible(subsidy, key),
     );
+}
+
+/** Reparto por actividad de una subvención, solo las actividades públicas, ordenado de mayor a menor importe. */
+export function publicSubsidyActivities(subsidy: Pick<Subsidy, "activities">): SubsidyActivityAmount[] {
+    return (subsidy.activities ?? [])
+        .filter((a) => a.activityPublic)
+        .sort((a, b) => b.amount - a.amount);
 }
 
 /**

@@ -1,6 +1,6 @@
 /**
- * Rutas públicas de proyectos y actividades. Usan el nombre legible (`slug`) cuando
- * existe; el id sigue funcionando y redirige a la URL con nombre.
+ * Rutas públicas de proyectos, actividades y subvenciones. Usan el nombre legible (`slug`)
+ * cuando existe; el id sigue funcionando y redirige a la URL con nombre.
  */
 
 interface Addressable {
@@ -16,7 +16,6 @@ export function activityPath(activity: Addressable): string {
     return `/actividades/${activity.slug || activity.id}`;
 }
 
-/** Las subvenciones no tienen slug: su URL estable es el id. */
-export function subsidyPath(subsidy: { id: string }): string {
-    return `/subvenciones/${subsidy.id}`;
+export function subsidyPath(subsidy: Addressable): string {
+    return `/subvenciones/${subsidy.slug || subsidy.id}`;
 }
