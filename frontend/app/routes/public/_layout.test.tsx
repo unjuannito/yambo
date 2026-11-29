@@ -16,6 +16,6 @@ describe("Public Layout", () => {
 
         expect(screen.getByTestId("public-header")).toBeInTheDocument();
         expect(screen.getByTestId("outlet")).toBeInTheDocument();
-        expect(screen.getByText("Acceder al área privada →")).toBeInTheDocument();
+        expect(screen.getByText("Acceder al área privada")).toBeInTheDocument();
     });
 });

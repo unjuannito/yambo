@@ -17,6 +17,7 @@ import es.yambo_alco.web.repository.UserRepository;
 import es.yambo_alco.web.service.ActivityWaitlistService;
 import es.yambo_alco.web.service.SeoMetadataService;
 import es.yambo_alco.web.service.SettingsService;
+import es.yambo_alco.web.service.SubsidyService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -64,6 +65,9 @@ class PublicControllerTest {
 
     @MockitoBean
     private ActivityWaitlistService activityWaitlistService;
+
+    @MockitoBean
+    private SubsidyService subsidyService;
 
     @Test
     @WithAnonymousUser

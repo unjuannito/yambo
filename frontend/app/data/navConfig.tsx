@@ -12,6 +12,7 @@ import {
     faPeopleGroup,
     faGavel,
     faBook,
+    faCoins,
 } from "@fortawesome/free-solid-svg-icons";
 
 export interface NavSection {
@@ -27,7 +28,7 @@ export const NAV_SECTIONS: NavSection[] = [
     },
     {
         title: "Administración",
-        items: ["settings", "mainPage", "users", "profiles", "invitations", "orders", "adminIssues", "seo", "legal", "reports"]
+        items: ["settings", "mainPage", "subsidies", "users", "profiles", "invitations", "orders", "adminIssues", "seo", "legal", "reports"]
     },
     {
         title: "Proyectos",
@@ -49,6 +50,7 @@ export const NAV_ICONS: Record<string, JSX.Element> = {
     myAccount: <FontAwesomeIcon icon={faUser} className="w-5 h-5" />,
     settings: <FontAwesomeIcon icon={faGear} className="w-5 h-5" />,
     mainPage: <FontAwesomeIcon icon={faPenToSquare} className="w-5 h-5" />,
+    subsidies: <FontAwesomeIcon icon={faCoins} className="w-5 h-5" />,
     users: <FontAwesomeIcon icon={faUsers} className="w-5 h-5" />,
     profiles: <FontAwesomeIcon icon={faShieldHalved} className="w-5 h-5" />,
     nominativeInvitations: <FontAwesomeIcon icon={faEnvelope} className="w-5 h-5" />,
