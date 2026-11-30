@@ -1,6 +1,7 @@
 import { redirect, useLoaderData } from "react-router";
 import { useTranslation } from "react-i18next";
 import { getSiteUrl } from "~/utils/env.server";
+import { backendUnavailable } from "~/services/publicService.server";
 import { activityJsonLd, breadcrumbJsonLd } from "~/utils/jsonld";
 import { buildMeta, isIndexableActivity, metaDescription } from "~/utils/seo";
 import type { Route } from "./+types/actividad.$id";
@@ -25,19 +26,21 @@ export async function loader({ params, request }: Route.LoaderArgs) {
         ?.split("=")[1]?.trim();
 
     const [activityRes, contactRes] = await Promise.all([
-        fetch(`${backendUrl}/public/activities/${params.id}`, {
+        fetch(`${backendUrl}/public/activities/${encodeURIComponent(params.id)}`, {
             headers: { "Content-Type": "application/json" },
-        }),
+        }).catch(() => null),
         fetch(`${backendUrl}/public/settings/contact`, {
             headers: { "Content-Type": "application/json" },
-        }),
+        }).catch(() => null),
     ]);
 
-    if (!activityRes.ok) {
-        throw new Response(null, {
-            status: 404,
-            statusText: "Activity not found",
-        });
+    // 404 solo si la actividad no existe o no es pública; si el backend falla o no
+    // responde, 503 (temporal) para que los buscadores no la retiren.
+    if (activityRes?.status === 404) {
+        throw new Response(null, { status: 404, statusText: "Activity not found" });
+    }
+    if (!activityRes?.ok) {
+        throw backendUnavailable();
     }
 
     const activity: Activity = await activityRes.json();
@@ -45,7 +48,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     if (activity.slug && params.id !== activity.slug) {
         throw redirect(activityPath(activity), 301);
     }
-    const contactSettings = contactRes.ok ? await contactRes.json() : {};
+    const contactSettings = contactRes?.ok ? await contactRes.json() : {};
     return { activity, siteUrl: getSiteUrl(), contactEmail: contactSettings["contact.email"] || "yamboalcobendas@gmail.com", savedEmail: backendCookie || "" };
 }
 

@@ -24,15 +24,38 @@ import type { ProjectRoleInvitationInfo } from "./projectRoleInvitationService";
 const BACKEND_URL =
     process.env.BACKEND_INTERNAL_URL || "http://localhost:8080/api";
 
-async function fetchJson<T>(endpoint: string, notFoundAsResponse = false): Promise<T> {
-    const url = `${BACKEND_URL}${endpoint}`;
-    const res = await fetch(url, {
-        headers: { "Content-Type": "application/json" },
+/** Un fallo temporal del backend: los buscadores reintentan más tarde en vez de retirar la URL. */
+export function backendUnavailable(): Response {
+    return new Response(null, {
+        status: 503,
+        statusText: "Service Unavailable",
+        headers: { "Retry-After": "120" },
     });
+}
+
+/**
+ * `asPublicPage`: la petición alimenta una página pública de detalle. Un 404 del backend
+ * se convierte en un 404 de la página y cualquier otro fallo (incluido un backend
+ * inalcanzable) en un 503, en vez de un error genérico o una página de error con 200.
+ */
+async function fetchJson<T>(endpoint: string, asPublicPage = false): Promise<T> {
+    const url = `${BACKEND_URL}${endpoint}`;
+    let res: globalThis.Response;
+    try {
+        res = await fetch(url, {
+            headers: { "Content-Type": "application/json" },
+        });
+    } catch (error) {
+        if (asPublicPage) throw backendUnavailable();
+        throw error;
+    }
 
     if (!res.ok) {
-        if (notFoundAsResponse && res.status === 404) {
-            throw new Response(null, { status: 404, statusText: "Not Found" });
+        if (asPublicPage) {
+            if (res.status === 404) {
+                throw new Response(null, { status: 404, statusText: "Not Found" });
+            }
+            throw backendUnavailable();
         }
         throw new Error(
             `Server fetch failed: ${res.status} ${res.statusText} for ${url}`,
@@ -67,7 +90,7 @@ export async function getActiveProjects(): Promise<ActiveProject[]> {
 }
 
 export async function getProjectDetail(id: string): Promise<ProjectDetail> {
-    return fetchJson(`/public/projects/${encodeURIComponent(id)}`);
+    return fetchJson(`/public/projects/${encodeURIComponent(id)}`, true);
 }
 
 export async function getPublicActivities(): Promise<Activity[]> {
@@ -75,7 +98,7 @@ export async function getPublicActivities(): Promise<Activity[]> {
 }
 
 export async function getPublicActivity(id: string): Promise<Activity> {
-    return fetchJson(`/public/activities/${encodeURIComponent(id)}`);
+    return fetchJson(`/public/activities/${encodeURIComponent(id)}`, true);
 }
 
 export async function getProjectRoleInvitationInfo(token: string): Promise<ProjectRoleInvitationInfo> {
@@ -87,7 +110,7 @@ export async function getPublishedLegalPages(): Promise<LegalPage[]> {
 }
 
 export async function getPublishedLegalPage(id: string): Promise<LegalPage> {
-    return fetchJson(`/public/legal/${encodeURIComponent(id)}`);
+    return fetchJson(`/public/legal/${encodeURIComponent(id)}`, true);
 }
 
 export async function getPublicNotices(): Promise<Notice[]> {
@@ -95,7 +118,7 @@ export async function getPublicNotices(): Promise<Notice[]> {
 }
 
 export async function getPublicNotice(idOrSlug: string): Promise<Notice> {
-    return fetchJson(`/public/notices/${encodeURIComponent(idOrSlug)}`);
+    return fetchJson(`/public/notices/${encodeURIComponent(idOrSlug)}`, true);
 }
 
 /** Subvenciones publicadas (todas, o las de un año concreto con `year`). */
