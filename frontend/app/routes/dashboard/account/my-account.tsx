@@ -77,6 +77,7 @@ export default function MyAccount() {
     issueComments: true,
     issueStatus: true,
     receiveCampaigns: true,
+    noticePublished: true,
   });
 
   const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -559,6 +560,12 @@ export default function MyAccount() {
               description={t('myAccount.notifCampaignsDesc')}
               checked={notifPrefs.receiveCampaigns ?? true}
               onChange={(v) => setNotifPrefs((p) => ({ ...p, receiveCampaigns: v }))}
+            />
+            <NotifToggle
+              label={t('myAccount.notifNewNotices')}
+              description={t('myAccount.notifNewNoticesDesc')}
+              checked={notifPrefs.noticePublished}
+              onChange={(v) => setNotifPrefs((p) => ({ ...p, noticePublished: v }))}
             />
             <div className="flex justify-end pt-2">
               <ButtonComponent

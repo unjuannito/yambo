@@ -9,12 +9,14 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowRight } from "@fortawesome/free-solid-svg-icons";
 import { HOME_PLACEMENT, insertSubsidiesSection, subsidiesVisibleOn, type Subsidy } from "~/services/subsidyService";
 import ActivitiesPreview from "~/components/home/ActivitiesPreview";
+import NoticesPreview from "~/components/home/NoticesPreview";
 import StaffGallery from "~/components/home/StaffGallery";
 import {
     getHomeSettings,
     getFeaturedProjects,
     getStaff,
     getPublicActivities,
+    getPublicNotices,
     getContactSettings,
     getPublicSubsidies,
 } from "~/services/publicService.server";
@@ -46,15 +48,16 @@ interface SectionConfig {
 }
 
 export async function loader() {
-    const [settings, contactSettings, projects, staff, activities, subsidies] = await Promise.all([
+    const [settings, contactSettings, projects, staff, activities, notices, subsidies] = await Promise.all([
         getHomeSettings(),
         getContactSettings(),
         getFeaturedProjects(),
         getStaff(),
         getPublicActivities(),
+        getPublicNotices(),
         getPublicSubsidies().catch(() => []),
     ]);
-    return { settings, contactSettings, projects, staff, activities, subsidies: subsidiesVisibleOn(subsidies, HOME_PLACEMENT), siteUrl: getSiteUrl() };
+    return { settings, contactSettings, projects, staff, activities, notices, subsidies: subsidiesVisibleOn(subsidies, HOME_PLACEMENT), siteUrl: getSiteUrl() };
 }
 
 const SECTION_COMPONENTS: Record<
@@ -66,6 +69,7 @@ const SECTION_COMPONENTS: Record<
         projects: any;
         staff: any;
         activities: any;
+        notices: any;
         subsidies: Subsidy[];
     }) => React.ReactNode
 > = {
@@ -110,6 +114,9 @@ const SECTION_COMPONENTS: Record<
     staff: ({ title, sectionIndex, staff }) => (
         <StaffGallery key="staff" title={title} sectionIndex={sectionIndex} staff={staff} />
     ),
+    notices: ({ title, sectionIndex, notices }) => (
+        <NoticesPreview key="notices" title={title} sectionIndex={sectionIndex} notices={notices} />
+    ),
 };
 
 function SubsidiesArchiveLabel() {
@@ -119,7 +126,7 @@ function SubsidiesArchiveLabel() {
 
 export default function Index() {
     const { t } = useTranslation();
-    const { settings, projects, staff, activities, subsidies } = useLoaderData<typeof loader>();
+    const { settings, projects, staff, activities, notices, subsidies } = useLoaderData<typeof loader>();
 
     const sections = useMemo<SectionConfig[]>(() => {
         const defaults: SectionConfig[] = [
@@ -127,6 +134,7 @@ export default function Index() {
             { id: "about", visible: true, title: t("public.aboutSection") },
             { id: "projects", visible: true, title: t("public.featuredProjects") },
             { id: "activities", visible: true, title: t("public.activitiesTitle") },
+            { id: "notices", visible: true, title: t("public.noticesTitle") },
             { id: "staff", visible: true, title: t("public.ourTeam") },
         ];
 
@@ -134,7 +142,11 @@ export default function Index() {
         if (raw) {
             try {
                 const parsed = JSON.parse(raw) as SectionConfig[];
-                if (parsed.length > 0) return parsed;
+                if (parsed.length > 0) {
+                    // Sites configured before the "notices" section existed don't have it saved yet.
+                    const missing = defaults.filter((d) => !parsed.some((p) => p.id === d.id));
+                    return [...parsed, ...missing];
+                }
             } catch {
                 /* use defaults */
             }
@@ -143,7 +155,7 @@ export default function Index() {
     }, [settings, t]);
     const visibleSections = insertSubsidiesSection(sections, subsidies.length > 0, t("public.subsidiesHomeTitle"));
 
-    const sharedProps = { settings, projects, staff, activities, subsidies };
+    const sharedProps = { settings, projects, staff, activities, notices, subsidies };
 
     return (
         <>

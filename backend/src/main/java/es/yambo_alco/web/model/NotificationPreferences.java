@@ -36,6 +36,9 @@ public class NotificationPreferences {
     @Builder.Default
     private boolean receiveCampaigns = true;
 
+    @Builder.Default
+    private boolean noticePublished = true;
+
     public static NotificationPreferences defaults() {
         return NotificationPreferences.builder().build();
     }

@@ -18,6 +18,7 @@ import type {
 import type { Subsidy } from "./subsidyService";
 import type { Activity } from "~/types/activity";
 import type { LegalPage } from "./legalPageService";
+import type { Notice } from "./noticeService";
 import type { ProjectRoleInvitationInfo } from "./projectRoleInvitationService";
 
 const BACKEND_URL =
@@ -47,6 +48,10 @@ export async function getHomeSettings(): Promise<HomeSettings> {
 
 export async function getContactSettings(): Promise<ContactSettings> {
     return fetchJson("/public/settings/contact");
+}
+
+export async function getAppearanceSettings(): Promise<Record<string, string>> {
+    return fetchJson("/public/settings/appearance");
 }
 
 export async function getFeaturedProjects(): Promise<FeaturedProject[]> {
@@ -83,6 +88,14 @@ export async function getPublishedLegalPages(): Promise<LegalPage[]> {
 
 export async function getPublishedLegalPage(id: string): Promise<LegalPage> {
     return fetchJson(`/public/legal/${encodeURIComponent(id)}`);
+}
+
+export async function getPublicNotices(): Promise<Notice[]> {
+    return fetchJson("/public/notices");
+}
+
+export async function getPublicNotice(idOrSlug: string): Promise<Notice> {
+    return fetchJson(`/public/notices/${encodeURIComponent(idOrSlug)}`);
 }
 
 /** Subvenciones publicadas (todas, o las de un año concreto con `year`). */

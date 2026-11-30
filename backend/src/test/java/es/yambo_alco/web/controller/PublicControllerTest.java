@@ -2,6 +2,7 @@ package es.yambo_alco.web.controller;
 
 import es.yambo_alco.web.config.TestSecurityConfig;
 import es.yambo_alco.web.model.Activity;
+import es.yambo_alco.web.model.Notice;
 import es.yambo_alco.web.model.Staff;
 import es.yambo_alco.web.model.UserProjectGroup;
 import es.yambo_alco.web.model.ProjectGroup;
@@ -10,12 +11,13 @@ import es.yambo_alco.web.model.SeoMetadata;
 import es.yambo_alco.web.model.User;
 import es.yambo_alco.web.model.enums.ActivityStatus;
 import es.yambo_alco.web.model.enums.SeoEntityType;
-import es.yambo_alco.web.model.enums.UserProjectGroupRole;
 import es.yambo_alco.web.repository.ActivityRepository;
 import es.yambo_alco.web.repository.ProjectGroupRepository;
 import es.yambo_alco.web.repository.ProjectRepository;
 import es.yambo_alco.web.repository.UserRepository;
 import es.yambo_alco.web.service.ActivityWaitlistService;
+import es.yambo_alco.web.service.MarkdownService;
+import es.yambo_alco.web.service.NoticeService;
 import es.yambo_alco.web.service.SeoMetadataService;
 import es.yambo_alco.web.service.SettingsService;
 import es.yambo_alco.web.service.SubsidyService;
@@ -33,6 +35,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -66,6 +69,12 @@ class PublicControllerTest {
 
     @MockitoBean
     private ActivityWaitlistService activityWaitlistService;
+
+    @MockitoBean
+    private NoticeService noticeService;
+
+    @MockitoBean
+    private MarkdownService markdownService;
 
     @MockitoBean
     private SubsidyService subsidyService;
@@ -604,12 +613,12 @@ class PublicControllerTest {
         Project finished = Project.builder().id("PRJ002").name("Antiguo").active(false).build();
         User current = User.builder().id("U0001").name("Actual").email("a@example.com").password("pass")
                 .staff(Staff.builder().photoConsent(true).build()).build();
-        current.getGroupRoles().add(groupRole(current, "G1", active, UserProjectGroupRole.MONITOR));
-        current.getGroupRoles().add(groupRole(current, "G2", finished, UserProjectGroupRole.COORDINATOR));
-        current.getGroupRoles().add(groupRole(current, "G3", active, UserProjectGroupRole.PARENT));
+        current.getGroupRoles().add(groupRole(current, "G1", active, "MONITOR"));
+        current.getGroupRoles().add(groupRole(current, "G2", finished, "COORDINATOR"));
+        current.getGroupRoles().add(groupRole(current, "G3", active, "PARENT"));
         User former = User.builder().id("U0002").name("Antiguo").email("o@example.com").password("pass")
                 .staff(Staff.builder().photoConsent(true).build()).build();
-        former.getGroupRoles().add(groupRole(former, "G2", finished, UserProjectGroupRole.MONITOR));
+        former.getGroupRoles().add(groupRole(former, "G2", finished, "MONITOR"));
 
         when(userRepository.findPublicStaff()).thenReturn(List.of(current, former));
 
@@ -628,10 +637,10 @@ class PublicControllerTest {
     void getStaff_ShouldReturnCoordinationFirstThenByDisplayName() throws Exception {
         // Given
         Project project = Project.builder().id("PRJ001").name("Barrio").build();
-        User zoe = publicStaff("U0001", "Zoe", null, project, UserProjectGroupRole.MONITOR);
-        User alex = publicStaff("U0002", "Álex", null, project, UserProjectGroupRole.MONITOR);
-        User marta = publicStaff("U0003", "Marta", null, project, UserProjectGroupRole.COORDINATOR);
-        User bea = publicStaff("U0004", "Xiomara", "Bea", project, UserProjectGroupRole.MONITOR);
+        User zoe = publicStaff("U0001", "Zoe", null, project, "MONITOR");
+        User alex = publicStaff("U0002", "Álex", null, project, "MONITOR");
+        User marta = publicStaff("U0003", "Marta", null, project, "COORDINATOR");
+        User bea = publicStaff("U0004", "Xiomara", "Bea", project, "MONITOR");
 
         when(userRepository.findPublicStaff()).thenReturn(List.of(zoe, alex, marta, bea));
 
@@ -644,18 +653,60 @@ class PublicControllerTest {
                 .andExpect(jsonPath("$[3].id").value("U0001"));
     }
 
-    private static User publicStaff(String id, String name, String nickname, Project project, UserProjectGroupRole role) {
+    @Test
+    @WithAnonymousUser
+    void getPublicNotices_ShouldReturnActivePublicNotices() throws Exception {
+        Notice notice = Notice.builder()
+                .id("NOTI0001")
+                .title("Nuevo horario")
+                .content("<p>A partir de enero...</p>")
+                .slug("aviso-nuevo-horario")
+                .pinned(true)
+                .isPublic(true)
+                .publishedAt(LocalDateTime.of(2026, 1, 1, 10, 0))
+                .build();
+        when(noticeService.getActivePublic()).thenReturn(List.of(notice));
+        when(markdownService.toSafeHtml(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        mockMvc.perform(get("/public/notices"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value("NOTI0001"))
+                .andExpect(jsonPath("$[0].slug").value("aviso-nuevo-horario"))
+                .andExpect(jsonPath("$[0].pinned").value(true));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void getPublicNotice_BySlug_ShouldReturnDetail() throws Exception {
+        Notice notice = Notice.builder()
+                .id("NOTI0001")
+                .title("Nuevo horario")
+                .content("<p>A partir de enero...</p>")
+                .slug("aviso-nuevo-horario")
+                .publishedAt(LocalDateTime.of(2026, 1, 1, 10, 0))
+                .build();
+        when(noticeService.getActivePublicByIdOrSlug("aviso-nuevo-horario")).thenReturn(notice);
+        when(markdownService.toSafeHtml(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        mockMvc.perform(get("/public/notices/aviso-nuevo-horario"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Nuevo horario"));
+    }
+
+    private static User publicStaff(String id, String name, String nickname, Project project, String role) {
         User user = User.builder().id(id).name(name).email(id + "@example.com").password("pass")
                 .staff(Staff.builder().photoConsent(true).nickname(nickname).build()).build();
         user.getGroupRoles().add(groupRole(user, "G-" + id, project, role));
         return user;
     }
 
-    private static UserProjectGroup groupRole(User user, String groupId, Project project, UserProjectGroupRole role) {
+    private static UserProjectGroup groupRole(User user, String groupId, Project project, String role) {
         return UserProjectGroup.builder()
                 .user(user)
                 .projectGroup(ProjectGroup.builder().id(groupId).project(project).build())
                 .role(role)
+                .isTeam("MONITOR".equals(role) || "COORDINATOR".equals(role))
                 .build();
     }
 }

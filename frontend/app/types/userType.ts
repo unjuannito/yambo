@@ -7,6 +7,7 @@ export type NotificationPreferences = {
     issueCreated: boolean;
     issueComments: boolean;
     issueStatus: boolean;
+    noticePublished: boolean;
     /** Opt-out de los comunicados de la asociación (issue #123). */
     receiveCampaigns?: boolean;
 };
@@ -71,6 +72,8 @@ export type UserGroupRole = {
     projectId: string;
     projectName: string;
     role: GroupRole;
+    /** true si el rol es de equipo (issue #126): decide si el usuario es staff. */
+    isTeam?: boolean;
 }
 
 export type Profile = {

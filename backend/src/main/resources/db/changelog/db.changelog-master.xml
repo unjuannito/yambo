@@ -117,6 +117,10 @@
     <include file="db/changelog/changes/106-subsidy-activity.xml"/>
     <include file="db/changelog/changes/107-subsidy-logo-uploads.xml"/>
     <include file="db/changelog/changes/108-subsidy-slug.xml"/>
+    <include file="db/changelog/changes/109-notification-tray.xml"/>
+    <include file="db/changelog/changes/110-project-roles.xml"/>
+    <include file="db/changelog/changes/111-project-role-permissions.xml"/>
+    <include file="db/changelog/changes/112-notice-board.xml"/>
     <include file="db/changelog/changes/113-email-templates.xml"/>
     <include file="db/changelog/changes/114-email-campaigns.xml"/>
     <include file="db/changelog/changes/115-email-template-import.xml"/>
