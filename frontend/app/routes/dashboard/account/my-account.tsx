@@ -14,7 +14,7 @@ import { ConfirmDialog } from "~/components/common/ConfirmDialog";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowRight, faUser, faUsers, faLock, faTrash, faCircleExclamation, faBell } from "@fortawesome/free-solid-svg-icons";
 import { isStaff } from "~/utils/roleHelpers";
-import ElephantAvatar from "~/components/ElephantAvatar";
+import { StaffPortrait } from "~/components/StaffPortrait";
 import { StaffPhotoField } from "~/components/StaffPhotoField";
 import { UnsavedChangesGuard, UnsavedChangesNotice } from "~/components/common/UnsavedChanges";
 import type { NotificationPreferences } from "~/types/userType";
@@ -324,7 +324,16 @@ export default function MyAccount() {
               />
               <div className="flex items-center gap-4 rounded-xl border border-gray-200 px-4 py-3">
                 {user && (
-                  <ElephantAvatar seed={user.id} config={user.staff?.avatar} className="w-16 h-[76px] rounded-xl shrink-0" />
+                  // Como en la ficha: la foto con el elefante, o el elefante solo (el de Yambo si no lo has personalizado)
+                  <div className="w-16 h-[76px] rounded-xl overflow-hidden shrink-0">
+                    <StaffPortrait
+                      seed={user.id}
+                      name={user.staff?.nickname || user.name}
+                      visual={user.staff ?? {}}
+                      sizes="64px"
+                      maxWidth={160}
+                    />
+                  </div>
                 )}
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-gray-700">{t('myAccount.avatarTitle')}</p>
