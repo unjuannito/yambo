@@ -31,6 +31,13 @@ pipeline {
         )
     }
 
+    options {
+        // Un solo build a la vez por rama: un push nuevo cancela el build anterior.
+        // Varios builds de develop a la vez saturaban el BUILD_HOST (.21) y se
+        // quedaban colgados en Sonar (2026-11-30).
+        disableConcurrentBuilds(abortPrevious: true)
+    }
+
     environment {
         // ── Credenciales Jenkins (configurar en Manage Jenkins → Credentials) ──
         //   yambo-ssh-key        : SSH private key (id_deploy) para BUILD_HOST
