@@ -454,6 +454,36 @@ pipeline {
                 }
             }
         }
+
+        // ═══════════════════════════════════════════════════════════════════
+        // Phase 8 — Comprobación SEO de la web publicada (issue #139)
+        // ═══════════════════════════════════════════════════════════════════
+        // Portada, proyecto, actividad, robots.txt y sitemap: estado HTTP, canónica,
+        // robots y enlaces rastreables en el HTML inicial; y que las variantes con barra
+        // y por http redirigen a la URL final en HTTPS (scripts/ci/seo-check.sh).
+        //
+        // Revisa lo que está desplegado AHORA: el despliegue de Argo CD es asíncrono (y
+        // manual en producción), así que puede ser la versión anterior. Si algo falla el
+        // build queda UNSTABLE, sin romperlo: avisa sin bloquear despliegues.
+        stage('SEO Check') {
+            when {
+                allOf {
+                    expression { env.IS_PR == 'false' }
+                    expression { env.IS_MAIN == 'true' || env.IS_DEV == 'true' }
+                }
+            }
+            steps {
+                script {
+                    def base = (env.IS_MAIN == 'true') ? "https://${PROD_DOMAIN}" : "https://${DEV_DOMAIN}"
+                    // develop no se indexa (SEO_INDEXABLE=false): sus páginas llevan noindex
+                    def expect = (env.IS_MAIN == 'true') ? 'indexable' : 'noindex'
+                    def rc = sh(script: "bash scripts/ci/seo-check.sh ${base} ${expect}", returnStatus: true)
+                    if (rc != 0) {
+                        unstable("Comprobación SEO con problemas en ${base} (ver el log del stage)")
+                    }
+                }
+            }
+        }
     }
 
     post {
