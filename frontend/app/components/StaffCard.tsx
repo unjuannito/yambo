@@ -9,6 +9,7 @@ import ElephantAvatar from "~/components/ElephantAvatar";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faInstagram } from "@fortawesome/free-brands-svg-icons";
 import { ResponsiveImage } from "~/components/common/ResponsiveImage";
+import { StaffPortrait } from "~/components/StaffPortrait";
 
 interface StaffCardProps {
     member: StaffMember;
@@ -65,18 +66,14 @@ export default function StaffCard({ member, projectName }: StaffCardProps) {
                 className="h-full rounded-2xl shadow-md overflow-hidden bg-white hover:shadow-xl transition-all duration-300 hover-lift cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-yambo-green-400"
             >
                 <div className="w-full aspect-[5/6] overflow-hidden">
-                    {member.photo ? (
-                        <ResponsiveImage
-                            src={member.photo}
-                            alt={displayName}
-                            className="w-full h-full object-cover"
-                           
-                            sizes="(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
-                            maxWidth={480}
-                        />
-                    ) : (
-                        <ElephantAvatar seed={member.id} config={member.avatar} title={displayName} className="w-full h-full" />
-                    )}
+                    {/* La web pública solo recibe la foto autorizada; sin ella, el elefante es la imagen */}
+                    <StaffPortrait
+                        seed={member.id}
+                        name={displayName}
+                        visual={member}
+                        sizes="(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
+                        maxWidth={480}
+                    />
                 </div>
                 <div className="p-3">
                     <h3 className="text-base font-bold text-yambo-black line-clamp-2">
@@ -103,14 +100,24 @@ export default function StaffCard({ member, projectName }: StaffCardProps) {
                     <div className="flex flex-col sm:flex-row gap-5 sm:gap-6">
                         <div className="w-full sm:w-64 shrink-0">
                             {member.photo ? (
-                                <ResponsiveImage
-                                    src={member.photo}
-                                    alt={displayName}
-                                    className="w-full max-h-[50vh] sm:max-h-none rounded-2xl object-cover"
-                                   
-                                    sizes="(min-width: 640px) 256px, 100vw"
-                                    maxWidth={800}
-                                />
+                                <>
+                                    <ResponsiveImage
+                                        src={member.photo}
+                                        alt={displayName}
+                                        className="w-full max-h-[50vh] sm:max-h-none rounded-2xl object-cover"
+                                        sizes="(min-width: 640px) 256px, 100vw"
+                                        maxWidth={800}
+                                    />
+                                    <div className="mt-3 flex items-center gap-3 rounded-2xl border border-gray-100 bg-gray-50/60 p-2 pr-3">
+                                        <ElephantAvatar
+                                            seed={member.id}
+                                            config={member.avatar}
+                                            title={t("staffVisual.elephantOf", { name: displayName })}
+                                            className="w-14 h-14 shrink-0 rounded-xl"
+                                        />
+                                        <p className="text-xs font-semibold text-gray-600">{t("staffVisual.elephantBlock")}</p>
+                                    </div>
+                                </>
                             ) : (
                                 <ElephantAvatar seed={member.id} config={member.avatar} title={displayName} className="w-full aspect-[5/6] rounded-2xl" />
                             )}
