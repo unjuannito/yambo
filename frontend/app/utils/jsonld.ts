@@ -11,21 +11,8 @@ import type { Activity } from "~/types/activity";
 import { stripMarkdown } from "~/utils/activity-helpers";
 import { absoluteUrl } from "~/utils/seo";
 import { activityPath, projectPath } from "~/utils/publicPaths";
+import { withMadridOffset } from "~/utils/madridTime";
 
-/**
- * Las fechas llegan como hora local de Madrid sin zona («2026-12-20T10:00:00»);
- * los buscadores necesitan el desfase para no moverlas de hora.
- */
-export function withMadridOffset(localDateTime: string): string {
-    if (/(Z|[+-]\d{2}:?\d{2})$/.test(localDateTime)) return localDateTime;
-    const asUtc = new Date(`${localDateTime}Z`);
-    if (Number.isNaN(asUtc.getTime())) return localDateTime;
-    const zone = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Madrid", timeZoneName: "longOffset" })
-        .formatToParts(asUtc)
-        .find((part) => part.type === "timeZoneName")?.value;
-    const offset = zone?.replace("GMT", "") || "+00:00";
-    return `${localDateTime}${offset}`;
-}
 
 /* ── Organisation ─────────────────────────────────────────────────── */
 

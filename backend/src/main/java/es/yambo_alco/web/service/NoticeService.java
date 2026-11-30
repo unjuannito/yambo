@@ -7,6 +7,7 @@ import es.yambo_alco.web.model.Notice;
 import es.yambo_alco.web.model.User;
 import es.yambo_alco.web.repository.NoticeRepository;
 import es.yambo_alco.web.repository.UserRepository;
+import es.yambo_alco.web.util.PublicPaths;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,6 +32,7 @@ public class NoticeService {
     private final UserService userService;
     private final MailService mailService;
     private final SettingsService settingsService;
+    private final IndexNowService indexNowService;
 
     // ── Admin: all notices ─────────────────────────────────────────────
 
@@ -61,6 +63,7 @@ public class NoticeService {
                 .build();
         Notice saved = noticeRepository.save(notice);
         notifyMembers(saved);
+        indexNowService.notifyChanged(PublicPaths.NOTICES, null, PublicPaths.notice(notice));
         return saved;
     }
 
@@ -70,21 +73,23 @@ public class NoticeService {
         validate(title, content);
 
         Notice notice = getById(id);
+        String oldPath = PublicPaths.notice(notice);
         notice.setTitle(title.trim());
         notice.setContent(content);
         notice.setImage(image);
         notice.setPinned(pinned);
         notice.setPublic(isPublic);
         notice.setExpiresAt(expiresAt);
-        return noticeRepository.save(notice);
+        Notice saved = noticeRepository.save(notice);
+        indexNowService.notifyChanged(PublicPaths.NOTICES, oldPath, PublicPaths.notice(notice));
+        return saved;
     }
 
     @Transactional
     public void delete(String id) {
-        if (!noticeRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Anuncio no encontrado: " + id);
-        }
-        noticeRepository.deleteById(id);
+        Notice notice = getById(id);
+        noticeRepository.delete(notice);
+        indexNowService.notifyChanged(PublicPaths.NOTICES, PublicPaths.notice(notice), null);
     }
 
     private void validate(String title, String content) {

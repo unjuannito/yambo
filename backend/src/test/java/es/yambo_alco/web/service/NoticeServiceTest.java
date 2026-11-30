@@ -37,6 +37,9 @@ class NoticeServiceTest {
     @Mock
     private SettingsService settingsService;
 
+    @Mock
+    private IndexNowService indexNowService;
+
     @InjectMocks
     private NoticeService noticeService;
 

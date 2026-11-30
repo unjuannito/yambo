@@ -20,6 +20,7 @@ import es.yambo_alco.web.service.MarkdownService;
 import es.yambo_alco.web.service.NoticeService;
 import es.yambo_alco.web.service.SeoMetadataService;
 import es.yambo_alco.web.service.SettingsService;
+import es.yambo_alco.web.service.IndexNowService;
 import es.yambo_alco.web.service.SubsidyService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,6 +79,28 @@ class PublicControllerTest {
 
     @MockitoBean
     private SubsidyService subsidyService;
+
+    @MockitoBean
+    private IndexNowService indexNowService;
+
+    @Test
+    @WithAnonymousUser
+    void getIndexNowKey_WhenActive_ShouldReturnTheKey() throws Exception {
+        when(indexNowService.getVerificationKey()).thenReturn(java.util.Optional.of("abcdef12345678"));
+
+        mockMvc.perform(get("/public/indexnow/key"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.key").value("abcdef12345678"));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void getIndexNowKey_WhenInactive_ShouldReturnNotFound() throws Exception {
+        when(indexNowService.getVerificationKey()).thenReturn(java.util.Optional.empty());
+
+        mockMvc.perform(get("/public/indexnow/key"))
+                .andExpect(status().isNotFound());
+    }
 
     @Test
     @WithAnonymousUser

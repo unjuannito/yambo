@@ -42,6 +42,9 @@ class ProjectServiceTest {
     @Mock
     private SlugService slugService;
 
+    @Mock
+    private IndexNowService indexNowService;
+
     @InjectMocks
     private ProjectService projectService;
 

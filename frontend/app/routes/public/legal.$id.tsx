@@ -1,4 +1,4 @@
-import { useLoaderData } from "react-router";
+import { isRouteErrorResponse, useLoaderData, useRouteError } from "react-router";
 import { getPublishedLegalPage } from "~/services/publicService.server";
 import type { LegalPage } from "~/services/legalPageService";
 import { getSiteUrl } from "~/utils/env.server";
@@ -9,17 +9,13 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowRight } from "@fortawesome/free-solid-svg-icons";
 
 export async function loader({ params }: { params: { id: string } }) {
-    const siteUrl = getSiteUrl();
-    try {
-        const page = await getPublishedLegalPage(params.id);
-        return { page, notFound: false, siteUrl };
-    } catch {
-        return { page: null, notFound: true, siteUrl };
-    }
+    // 404 si no existe o no está publicada, 503 si el backend no responde (ver publicService)
+    const page = await getPublishedLegalPage(params.id);
+    return { page, siteUrl: getSiteUrl() };
 }
 
-export function meta({ data: routeData }: { data: { page: LegalPage | null; notFound: boolean; siteUrl: string } }) {
-    if (routeData.notFound || !routeData.page) {
+export function meta({ data: routeData }: { data?: { page: LegalPage; siteUrl: string } }) {
+    if (!routeData?.page) {
         return [
             { title: "Página no encontrada - Yambo" },
             { name: "description", content: "La página legal solicitada no está disponible." },
@@ -44,11 +40,11 @@ export function meta({ data: routeData }: { data: { page: LegalPage | null; notF
     ];
 }
 
-export default function LegalPageView() {
-    const { page, notFound } = useLoaderData<typeof loader>();
-
-    if (notFound || !page) {
-        return (
+/** El aviso de siempre, pero con el estado real (404) en vez de una página con 200. */
+export function ErrorBoundary() {
+    const error = useRouteError();
+    if (!isRouteErrorResponse(error) || error.status !== 404) throw error;
+    return (
             <div className="max-w-4xl mx-auto px-4 py-24 text-center">
                 <h1 className="text-4xl font-extrabold font-display text-yambo-black mb-4">
                     Página no encontrada
@@ -65,7 +61,10 @@ export default function LegalPageView() {
                 </a>
             </div>
         );
-    }
+}
+
+export default function LegalPageView() {
+    const { page } = useLoaderData<typeof loader>();
 
     return (
         <div className="max-w-4xl mx-auto px-4 py-12">

@@ -119,6 +119,7 @@ export default [
     // SEO resource routes
     route("sitemap.xml", "routes/sitemap[.]xml.tsx"),
     route("robots.txt", "routes/robots[.]txt.tsx"),
+    route("indexnow-key.txt", "routes/indexnow-key[.]txt.tsx"),
     // Imágenes para compartir enlaces (og:image)
     route("og/actividades/:id", "routes/og/actividad.$id.tsx"),
     route("og/proyectos/:id", "routes/og/proyecto.$id.tsx"),

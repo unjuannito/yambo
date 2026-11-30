@@ -12,6 +12,7 @@ import es.yambo_alco.web.repository.ActivityRepository;
 import es.yambo_alco.web.repository.ProjectRepository;
 import es.yambo_alco.web.repository.SubsidyLogoRepository;
 import es.yambo_alco.web.repository.SubsidyRepository;
+import es.yambo_alco.web.util.PublicPaths;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +44,7 @@ public class SubsidyService {
     private final ProjectRepository projectRepository;
     private final ActivityRepository activityRepository;
     private final SlugService slugService;
+    private final IndexNowService indexNowService;
 
     // ── Public: only published subsidies ───────────────────────────────
 
@@ -122,7 +124,9 @@ public class SubsidyService {
                 placements != null ? placements : Map.of(), true,
                 activityAmounts != null ? activityAmounts : Map.of());
         subsidy.setSlug(slugService.forSubsidy(subsidy.getTitle(), year));
-        return subsidyRepository.save(subsidy);
+        Subsidy saved = subsidyRepository.save(subsidy);
+        indexNowService.notifyChanged(PublicPaths.SUBSIDIES, null, PublicPaths.subsidy(subsidy));
+        return saved;
     }
 
     /**
@@ -134,10 +138,13 @@ public class SubsidyService {
                           SubsidyStatus status, Set<String> projectIds, Map<String, SubsidyPlacement> placements,
                           Map<String, BigDecimal> activityAmounts) {
         Subsidy subsidy = getById(id);
+        String oldPath = PublicPaths.subsidy(subsidy);
         Map<String, BigDecimal> split = activityAmounts != null ? activityAmounts : currentSplit(subsidy, projectIds);
         apply(subsidy, title, year, funder, amount, description, status, projectIds,
                 placements != null ? placements : subsidy.getPlacements(), placements != null, split);
-        return subsidyRepository.save(subsidy);
+        Subsidy saved = subsidyRepository.save(subsidy);
+        indexNowService.notifyChanged(PublicPaths.SUBSIDIES, oldPath, PublicPaths.subsidy(subsidy));
+        return saved;
     }
 
     private void apply(Subsidy subsidy, String title, int year, String funder, BigDecimal amount, String description,

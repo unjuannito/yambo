@@ -18,6 +18,7 @@ import es.yambo_alco.web.repository.ProjectGroupRepository;
 import es.yambo_alco.web.repository.ProjectRepository;
 import es.yambo_alco.web.repository.UserRepository;
 import es.yambo_alco.web.service.ActivityWaitlistService;
+import es.yambo_alco.web.service.IndexNowService;
 import es.yambo_alco.web.service.MarkdownService;
 import es.yambo_alco.web.service.NoticeService;
 import es.yambo_alco.web.service.SeoMetadataService;
@@ -54,6 +55,7 @@ public class PublicController {
     private final NoticeService noticeService;
     private final MarkdownService markdownService;
     private final SubsidyService subsidyService;
+    private final IndexNowService indexNowService;
 
     @GetMapping("/settings/home")
     public ResponseEntity<Map<String, String>> getHomeSettings() {
@@ -194,6 +196,17 @@ public class PublicController {
         List<User> staff = userRepository.findPublicStaffByProjectId(id);
         SeoMetadata seo = seoMetadataService.getByEntity(SeoEntityType.PROJECT, id).orElse(null);
         return ResponseEntity.ok(new ProjectDetailResponse(project, groups, staff, seo));
+    }
+
+    /**
+     * Clave de IndexNow, que el frontend sirve en /indexnow-key.txt para que los buscadores
+     * comprueben que los avisos son de este dominio. 404 si IndexNow no está activo.
+     */
+    @GetMapping("/indexnow/key")
+    public ResponseEntity<Map<String, String>> getIndexNowKey() {
+        String key = indexNowService.getVerificationKey()
+                .orElseThrow(() -> new es.yambo_alco.web.exception.ResourceNotFoundException("IndexNow no está activo"));
+        return ResponseEntity.ok(Map.of("key", key));
     }
 
     @GetMapping("/projects/{id}/seo")
@@ -490,6 +503,8 @@ public class PublicController {
         private String image;
         private boolean pinned;
         private java.time.LocalDateTime publishedAt;
+        /** Última edición: el sitemap la usa como lastmod. */
+        private java.time.LocalDateTime updatedAt;
 
         public PublicNoticeResponse(Notice notice) {
             this.id = notice.getId();
@@ -499,6 +514,7 @@ public class PublicController {
             this.image = notice.getImage();
             this.pinned = notice.isPinned();
             this.publishedAt = notice.getPublishedAt();
+            this.updatedAt = notice.getUpdatedAt();
         }
     }
 

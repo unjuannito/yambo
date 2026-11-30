@@ -48,6 +48,16 @@ export interface OllamaConfig {
     model: string;
 }
 
+export interface IndexNowConfig {
+    enabled: boolean;
+    key: string;
+    /** Dominio de la aplicación: de él cuelgan las URLs avisadas y el fichero de la clave. */
+    siteUrl: string;
+    /** Si se está avisando de verdad; si no, `inactiveReason` dice por qué. */
+    active: boolean;
+    inactiveReason: "DISABLED" | "NO_KEY" | "NOT_PUBLIC_SITE" | null;
+}
+
 export interface OAuthProviderConfig {
     name: string;
     displayName: string;
@@ -155,6 +165,16 @@ export class SettingsService extends ApiService {
 
     public async updateOllamaConfig(config: Partial<OllamaConfig>): Promise<string> {
         return await this.put<string, Partial<OllamaConfig>>("/admin/settings/ai/ollama", config);
+    }
+
+    // IndexNow (avisos a buscadores) settings
+
+    public async getIndexNowConfig(): Promise<IndexNowConfig> {
+        return await this.get<IndexNowConfig>("/admin/settings/indexnow");
+    }
+
+    public async updateIndexNowConfig(config: { enabled?: boolean; key?: string }): Promise<string> {
+        return await this.put<string, { enabled?: boolean; key?: string }>("/admin/settings/indexnow", config);
     }
 
     // OAuth settings

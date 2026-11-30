@@ -60,10 +60,18 @@ describe("proyecto — loader", () => {
     });
 
     it("answers 404 for an unknown project", async () => {
-        getProjectDetail.mockRejectedValue(new Error("not found"));
+        getProjectDetail.mockRejectedValue(new Response(null, { status: 404 }));
 
         const thrown = await load("nope").catch((e) => e);
 
         expect(thrown.status).toBe(404);
+    });
+
+    it("answers 503, not 404, when the backend is down", async () => {
+        getProjectDetail.mockRejectedValue(new Response(null, { status: 503 }));
+
+        const thrown = await load("PRJ001").catch((e) => e);
+
+        expect(thrown.status).toBe(503);
     });
 });
