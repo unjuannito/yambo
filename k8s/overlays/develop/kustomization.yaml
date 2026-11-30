@@ -17,10 +17,10 @@ resources:
 images:
   - name: yambo-web-frontend
     newName: registry.cabrasky.net/yambo-web-frontend
-    newTag: "branch-develop-14f1fb3"
+    newTag: "branch-develop-0102be4"
   - name: yambo-web-backend
     newName: registry.cabrasky.net/yambo-web-backend
-    newTag: "branch-develop-14f1fb3"
+    newTag: "branch-develop-0102be4"
 
 # ── DOMINIO ──────────────────────────────────────────────────────────────
 # Único sitio donde se escribe el dominio de este entorno. Para cambiarlo basta
