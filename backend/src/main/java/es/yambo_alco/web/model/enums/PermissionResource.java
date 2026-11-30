@@ -18,6 +18,7 @@ public enum PermissionResource {
     SEO_METADATA("seo_metadata"),
     REPORT("report"),
     LEGAL_PAGE("legal_page"),
+    NOTICE("notice"),
     PROJECT_ROLE("project_role");
 
     private final String value;

@@ -54,4 +54,7 @@ public interface UserRepository extends JpaRepository<User, String>, JpaSpecific
     @Query("SELECT DISTINCT u FROM User u JOIN u.groupRoles gr JOIN gr.projectGroup pg JOIN pg.project p "
             + "WHERE u.enabled = true AND p.id = :projectId AND p.active = true AND gr.isTeam = true")
     List<User> findPublicStaffByProjectId(@Param("projectId") String projectId);
+
+    /** Real, active member accounts — who a broadcast (e.g. a new notice) should reach. */
+    List<User> findByEnabledTrueAndHasAccountTrueAndSystemFalse();
 }

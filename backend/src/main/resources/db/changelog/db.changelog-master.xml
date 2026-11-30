@@ -120,4 +120,5 @@
     <include file="db/changelog/changes/109-notification-tray.xml"/>
     <include file="db/changelog/changes/110-project-roles.xml"/>
     <include file="db/changelog/changes/111-project-role-permissions.xml"/>
+    <include file="db/changelog/changes/112-notice-board.xml"/>
 </databaseChangeLog>
