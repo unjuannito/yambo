@@ -76,6 +76,7 @@ export default function MyAccount() {
     issueCreated: true,
     issueComments: true,
     issueStatus: true,
+    receiveCampaigns: true,
     noticePublished: true,
   });
 
@@ -553,6 +554,12 @@ export default function MyAccount() {
               description={t('myAccount.notifIssueStatusChangesDesc')}
               checked={notifPrefs.issueStatus}
               onChange={(v) => setNotifPrefs((p) => ({ ...p, issueStatus: v }))}
+            />
+            <NotifToggle
+              label={t('myAccount.notifCampaigns')}
+              description={t('myAccount.notifCampaignsDesc')}
+              checked={notifPrefs.receiveCampaigns ?? true}
+              onChange={(v) => setNotifPrefs((p) => ({ ...p, receiveCampaigns: v }))}
             />
             <NotifToggle
               label={t('myAccount.notifNewNotices')}

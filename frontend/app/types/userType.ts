@@ -8,6 +8,8 @@ export type NotificationPreferences = {
     issueComments: boolean;
     issueStatus: boolean;
     noticePublished: boolean;
+    /** Opt-out de los comunicados de la asociación (issue #123). */
+    receiveCampaigns?: boolean;
 };
 
 /**

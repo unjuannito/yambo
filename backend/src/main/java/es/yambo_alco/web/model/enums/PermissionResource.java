@@ -18,6 +18,9 @@ public enum PermissionResource {
     SEO_METADATA("seo_metadata"),
     REPORT("report"),
     LEGAL_PAGE("legal_page"),
+    EMAIL_TEMPLATE("email_template"),
+    CAMPAIGN("campaign"),
+    EMAIL_COMMON("email_common"),
     NOTICE("notice"),
     PROJECT_ROLE("project_role");
 

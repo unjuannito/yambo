@@ -15,6 +15,8 @@ public interface UserProjectGroupRepository
     /** Todas las pertenencias que usan un rol (cualquier usuario/grupo), issue #126. */
     List<UserProjectGroup> findByRole(String role);
 
+    List<UserProjectGroup> findByProjectGroupId(String projectGroupId);
+
     List<UserProjectGroup> findByProjectGroupIdAndRole(String projectGroupId, String role);
 
     List<UserProjectGroup> findByProjectGroup_ProjectIdAndRole(String projectId, String role);
