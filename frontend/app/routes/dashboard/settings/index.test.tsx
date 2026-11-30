@@ -20,6 +20,8 @@ const { serviceMock, toastSuccessMock, toastErrorMock } = vi.hoisted(() => ({
         updateSmtpAdvancedConfig: vi.fn(),
         updateUploadConfig: vi.fn(),
         updateOllamaConfig: vi.fn(),
+        getIndexNowConfig: vi.fn(),
+        updateIndexNowConfig: vi.fn(),
         getOAuthProviders: vi.fn().mockResolvedValue([]),
         updateOAuthProvider: vi.fn(),
     },
@@ -99,6 +101,13 @@ describe("Settings Route", () => {
         serviceMock.getIssueCreationWindowDays.mockResolvedValue(30);
         serviceMock.getUploadConfig.mockResolvedValue({ maxFileSizeMb: 5 });
         serviceMock.getOllamaConfig.mockResolvedValue({ apiUrl: "http://localhost:11434", model: "phi3:mini" });
+        serviceMock.getIndexNowConfig.mockResolvedValue({
+            enabled: false,
+            key: "",
+            siteUrl: "https://yambo.cabrasky.net",
+            active: false,
+            inactiveReason: "DISABLED",
+        });
 
         serviceMock.setDomain.mockResolvedValue(undefined);
         serviceMock.setIssueCreationWindowDays.mockResolvedValue(undefined);
@@ -147,5 +156,59 @@ describe("Settings Route", () => {
             expect(serviceMock.setIssueCreationWindowDays).toHaveBeenCalledWith(15);
         });
         expect(toastSuccessMock).toHaveBeenCalledWith("Configuración de la aplicación guardada correctamente");
+    });
+
+    it("explains why search engines are not being notified", async () => {
+        serviceMock.getIndexNowConfig.mockResolvedValue({
+            enabled: true,
+            key: "abcdef12345678",
+            siteUrl: "https://dev.yambo.cabrasky.net",
+            active: false,
+            inactiveReason: "NOT_PUBLIC_SITE",
+        });
+        render(<Settings />);
+
+        await screen.findByText("Configuración General");
+        fireEvent.click(screen.getByRole("button", { name: "Buscadores" }));
+
+        expect(await screen.findByRole("status")).toHaveTextContent("No se avisa desde https://dev.yambo.cabrasky.net");
+        expect(screen.getByText(/https:\/\/dev\.yambo\.cabrasky\.net\/indexnow-key\.txt/)).toBeInTheDocument();
+    });
+
+    it("does not enable search engine notifications without a key", async () => {
+        render(<Settings />);
+
+        await screen.findByText("Configuración General");
+        fireEvent.click(screen.getByRole("button", { name: "Buscadores" }));
+        fireEvent.click(await screen.findByLabelText("Avisar a los buscadores de los cambios"));
+        fireEvent.click(screen.getByRole("button", { name: "Guardar Configuración de Buscadores" }));
+
+        expect(toastErrorMock).toHaveBeenCalledWith("¡Para activar los avisos hace falta una clave!");
+        expect(serviceMock.updateIndexNowConfig).not.toHaveBeenCalled();
+    });
+
+    it("saves the search engine settings and shows the new status", async () => {
+        serviceMock.updateIndexNowConfig.mockResolvedValue("ok");
+        render(<Settings />);
+
+        await screen.findByText("Configuración General");
+        fireEvent.click(screen.getByRole("button", { name: "Buscadores" }));
+        fireEvent.click(await screen.findByLabelText("Avisar a los buscadores de los cambios"));
+        fireEvent.change(screen.getByLabelText("Clave de IndexNow"), { target: { value: " abcdef12345678 " } });
+
+        serviceMock.getIndexNowConfig.mockResolvedValue({
+            enabled: true,
+            key: "abcdef12345678",
+            siteUrl: "https://yambo.cabrasky.net",
+            active: true,
+            inactiveReason: null,
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Guardar Configuración de Buscadores" }));
+
+        await waitFor(() => {
+            expect(serviceMock.updateIndexNowConfig).toHaveBeenCalledWith({ enabled: true, key: "abcdef12345678" });
+        });
+        expect(await screen.findByRole("status")).toHaveTextContent("Activo: se avisa de los cambios en https://yambo.cabrasky.net.");
+        expect(toastSuccessMock).toHaveBeenCalledWith("Configuración de buscadores guardada correctamente");
     });
 });
