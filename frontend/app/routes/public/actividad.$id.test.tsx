@@ -173,16 +173,27 @@ describe("actividad.$id — meta()", () => {
         expect(robots[0].content).toBe("noindex, follow");
     });
 
-    it("sets noindex for past activities", () => {
+    it("sets noindex for activities that ended more than a year ago", () => {
         const past = {
             ...mockActivity,
             date: "2024-06-01T10:00:00",
+            endDate: "2024-06-01T14:00:00",
         };
         const data = { activity: past, siteUrl: MOCK_SITE_URL };
         const result = meta({ data } as any) as any[];
 
         const robots = result.filter((r: any) => r.name === "robots");
         expect(robots[0].content).toBe("noindex, follow");
+    });
+
+    it("keeps a recently finished activity indexable as an archive", () => {
+        const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 19);
+        const recent = { ...mockActivity, date: lastWeek, endDate: lastWeek };
+        const data = { activity: recent, siteUrl: MOCK_SITE_URL };
+        const result = meta({ data } as any) as any[];
+
+        const robots = result.filter((r: any) => r.name === "robots");
+        expect(robots[0].content).toBe("index, follow");
     });
 
     it("does not emit meta keywords, which search engines ignore", () => {

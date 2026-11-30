@@ -5,8 +5,8 @@
 
 import type { Activity } from "~/types/activity";
 import type { GroupRole } from "~/types/role";
-import { withMadridOffset } from "./jsonld";
-import { isIndexableActivity } from "./seo";
+import { madridInstant } from "./madridTime";
+import { isUpcomingActivity } from "./seo";
 
 const TIME_ZONE = "Europe/Madrid";
 
@@ -60,20 +60,13 @@ function formatDay(date: Date, withWeekday: boolean): string {
     });
 }
 
-/** Las fechas llegan como hora de Madrid sin zona: se leen así aunque el servidor esté en UTC. */
-function madridDate(value: string): Date {
-    const date = new Date(withMadridOffset(value));
-    // Años absurdos (p. ej. «0202») tienen un desfase histórico que no se puede leer
-    return Number.isNaN(date.getTime()) ? new Date(value) : date;
-}
-
 /** «sáb, 8 nov · 10:00» o, si dura varios días, «8 nov – 10 nov». */
 export function activityWhen(activity: Pick<Activity, "date" | "endDate">): string | null {
     if (!activity.date) return null;
-    const start = madridDate(activity.date);
+    const start = madridInstant(activity.date);
     if (Number.isNaN(start.getTime())) return null;
     if (activity.endDate) {
-        const end = madridDate(activity.endDate);
+        const end = madridInstant(activity.endDate);
         if (!Number.isNaN(end.getTime()) && formatDay(start, false) !== formatDay(end, false)) {
             return `${formatDay(start, false)} – ${formatDay(end, false)}`;
         }
@@ -90,7 +83,7 @@ export function priceLabel(price: number | null | undefined): string | null {
 }
 
 function isOver(activity: Pick<Activity, "date" | "endDate">, now: Date): boolean {
-    return activity.date ? madridDate(activity.endDate ?? activity.date) < now : false;
+    return activity.date ? madridInstant(activity.endDate ?? activity.date) < now : false;
 }
 
 export function activityCardVersion(activity: Activity, now = new Date()): string {
@@ -200,8 +193,8 @@ function staffPhotos(staff: { photo?: string | null }[]): string[] {
 
 function upcoming(activities: Activity[], now: Date): Activity[] {
     return activities
-        .filter((activity) => isIndexableActivity(activity, now))
-        .sort((a, b) => madridDate(a.date!).getTime() - madridDate(b.date!).getTime());
+        .filter((activity) => isUpcomingActivity(activity, now))
+        .sort((a, b) => madridInstant(a.date!).getTime() - madridInstant(b.date!).getTime());
 }
 
 function plural(count: number, one: string, many: string): string {

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { activityJsonLd, itemListJsonLd, teamJsonLd, withMadridOffset } from "./jsonld";
+import { activityJsonLd, itemListJsonLd, teamJsonLd } from "./jsonld";
+import { withMadridOffset } from "./madridTime";
 import type { StaffMember } from "~/services/publicService";
 import type { Activity } from "~/types/activity";
 

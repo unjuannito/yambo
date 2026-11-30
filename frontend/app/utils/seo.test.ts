@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { absoluteUrl, buildMeta, isIndexableActivity, metaDescription } from "./seo";
+import { ACTIVITY_ARCHIVE_DAYS, absoluteUrl, activityEndsAt, buildMeta, isIndexableActivity, isUpcomingActivity, metaDescription } from "./seo";
 
 const SITE_URL = "https://yambo.cabrasky.net";
 
@@ -33,19 +33,47 @@ describe("metaDescription", () => {
     });
 });
 
-describe("isIndexableActivity", () => {
-    const now = new Date("2026-06-01T12:00:00");
+describe("activity indexing policy", () => {
     const open = { value: "OPEN_REGISTRATION", label: "Abierta", color: "" };
+    const cancelled = { value: "CANCELLED", label: "Cancelada", color: "" };
+    // 10:00 UTC = 12:00 en Madrid (verano)
+    const now = new Date("2026-06-10T10:00:00Z");
 
-    it("indexes upcoming activities only", () => {
-        expect(isIndexableActivity({ date: "2026-06-10T10:00:00", status: open }, now)).toBe(true);
-        expect(isIndexableActivity({ date: "2026-05-10T10:00:00", status: open }, now)).toBe(false);
-        expect(isIndexableActivity({ date: null, status: open }, now)).toBe(false);
+    it("keeps an activity upcoming while it runs, until its end date", () => {
+        const running = { date: "2026-06-10T09:00:00", endDate: "2026-06-12T18:00:00", status: open };
+        expect(isUpcomingActivity(running, now)).toBe(true);
+        expect(isIndexableActivity(running, now)).toBe(true);
     });
 
-    it("never indexes cancelled activities", () => {
-        const cancelled = { value: "CANCELLED", label: "Cancelada", color: "" };
-        expect(isIndexableActivity({ date: "2026-06-10T10:00:00", status: cancelled }, now)).toBe(false);
+    it("reads dates as Madrid time, not server (UTC) time", () => {
+        // Termina a las 11:30 de Madrid = 09:30 UTC: ya ha terminado a las 12:00 de Madrid
+        const ended = { date: "2026-06-10T10:00:00", endDate: "2026-06-10T11:30:00", status: open };
+        expect(isUpcomingActivity(ended, now)).toBe(false);
+        // Termina a las 13:00 de Madrid: sigue en curso aunque en UTC «ya fueran las 13»
+        const running = { date: "2026-06-10T10:00:00", endDate: "2026-06-10T13:00:00", status: open };
+        expect(isUpcomingActivity(running, now)).toBe(true);
+    });
+
+    it("without an end date, lasts until the end of its day in Madrid", () => {
+        const today = { date: "2026-06-10T09:00:00", endDate: null, status: open };
+        expect(isUpcomingActivity(today, now)).toBe(true);
+        expect(activityEndsAt(today)?.toISOString()).toBe("2026-06-10T21:59:59.000Z");
+    });
+
+    it("keeps past activities in the index as an archive for a year", () => {
+        const lastMonth = { date: "2026-05-10T10:00:00", endDate: null, status: open };
+        expect(isUpcomingActivity(lastMonth, now)).toBe(false);
+        expect(isIndexableActivity(lastMonth, now)).toBe(true);
+
+        const longAgo = { date: "2025-05-01T10:00:00", endDate: null, status: open };
+        expect(ACTIVITY_ARCHIVE_DAYS).toBe(365);
+        expect(isIndexableActivity(longAgo, now)).toBe(false);
+    });
+
+    it("never indexes cancelled activities or activities without a date", () => {
+        expect(isIndexableActivity({ date: "2026-06-20T10:00:00", endDate: null, status: cancelled }, now)).toBe(false);
+        expect(isUpcomingActivity({ date: "2026-06-20T10:00:00", endDate: null, status: cancelled }, now)).toBe(false);
+        expect(isIndexableActivity({ date: null, endDate: null, status: open }, now)).toBe(false);
     });
 });
 
