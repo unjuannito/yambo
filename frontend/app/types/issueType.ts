@@ -1,3 +1,5 @@
+import type { StaffVisual } from "~/types/userType";
+
 export enum IssueStatus {
     OPEN = 'OPEN',
     IN_PROGRESS = 'IN_PROGRESS',
@@ -9,6 +11,8 @@ export interface IssueComment {
     issueId: string;
     userId: string;
     userName?: string;
+    /** Foto (si quien consulta puede verla) y elefante del autor; null o ausente: se muestra su inicial. */
+    userVisual?: StaffVisual | null;
     status?: IssueStatus;
     text: string;
     createdAt: string;
@@ -27,6 +31,7 @@ export interface Issue {
 
 export interface IssueDetail extends Issue {
     userName?: string;
+    userVisual?: StaffVisual | null;
     comments: IssueComment[];
     relatedProducts?: IssueRelatedProduct[];
 }
