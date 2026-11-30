@@ -13,7 +13,6 @@ import es.yambo_alco.web.model.SubsidyActivity;
 import es.yambo_alco.web.model.User;
 import es.yambo_alco.web.model.UserProjectGroup;
 import es.yambo_alco.web.model.enums.SeoEntityType;
-import es.yambo_alco.web.model.enums.UserProjectGroupRole;
 import es.yambo_alco.web.repository.ActivityRepository;
 import es.yambo_alco.web.repository.ProjectGroupRepository;
 import es.yambo_alco.web.repository.ProjectRepository;
@@ -67,6 +66,20 @@ public class PublicController {
     @GetMapping("/settings/contact")
     public ResponseEntity<Map<String, String>> getContactSettings() {
         List<Settings> settings = settingsService.getSettingsByCategory("contact");
+        Map<String, String> result = settings.stream()
+                .collect(Collectors.toMap(Settings::getKey, Settings::getValue));
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * Apariencia configurable (issue #125). Devuelve la apariencia guardada
+     * (colores, esquinas, tipografía, degradados, animaciones, logo/portada)
+     * para que el frontend la aplique en todo el sitio (web + panel).
+     * Vacío si no se ha personalizado → el cliente usa los valores por defecto.
+     */
+    @GetMapping("/settings/appearance")
+    public ResponseEntity<Map<String, String>> getAppearanceSettings() {
+        List<Settings> settings = settingsService.getSettingsByCategory("appearance");
         Map<String, String> result = settings.stream()
                 .collect(Collectors.toMap(Settings::getKey, Settings::getValue));
         return ResponseEntity.ok(result);
@@ -252,9 +265,9 @@ public class PublicController {
 
             // Determine primary role from the public roles
             boolean isCoordinator = publicRoles.stream()
-                    .anyMatch(gr -> gr.getRole() == UserProjectGroupRole.COORDINATOR);
+                    .anyMatch(gr -> "COORDINATOR".equals(gr.getRole()));
             boolean isMonitor = publicRoles.stream()
-                    .anyMatch(gr -> gr.getRole() == UserProjectGroupRole.MONITOR);
+                    .anyMatch(gr -> "MONITOR".equals(gr.getRole()));
             if (isCoordinator && isMonitor) {
                 this.role = "BOTH";
             } else if (isCoordinator) {
@@ -280,7 +293,7 @@ public class PublicController {
             this.id = upg.getProjectGroup().getId();
             this.name = upg.getProjectGroup().getName();
             this.projectName = upg.getProjectGroup().getProject().getName();
-            this.role = upg.getRole().name();
+            this.role = upg.getRole();
         }
     }
 
