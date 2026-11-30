@@ -490,6 +490,8 @@ public class PublicController {
         private String image;
         private boolean pinned;
         private java.time.LocalDateTime publishedAt;
+        /** Última edición: el sitemap la usa como lastmod. */
+        private java.time.LocalDateTime updatedAt;
 
         public PublicNoticeResponse(Notice notice) {
             this.id = notice.getId();
@@ -499,6 +501,7 @@ public class PublicController {
             this.image = notice.getImage();
             this.pinned = notice.isPinned();
             this.publishedAt = notice.getPublishedAt();
+            this.updatedAt = notice.getUpdatedAt();
         }
     }
 
