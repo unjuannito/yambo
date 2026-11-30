@@ -41,6 +41,10 @@ public interface MailService {
 
     void sendActivityOpenRegistration(String to, String activityName, String activityUrl);
 
+    /** Al publicar un anuncio (issue #132, v2): aviso a los socios con esta notificación activada. */
+    void sendNoticePublished(String to, String userName, String noticeTitle, String noticeContentMarkdown,
+            String noticeImageUrl, String noticeLink);
+
     /**
      * Notifica al socio que un administrador ha creado o modificado su pedido.
      *
@@ -49,6 +53,13 @@ public interface MailService {
     void sendOrderAdminUpdate(String to, String userName, String orderId, LocalDateTime orderDate,
             String action, List<OrderProductInfo> products, BigDecimal totalPrice, String justification,
             String issueId, List<OrderProductRow> rows, BigDecimal oldTotalPrice, OrderStatus currentStatus);
+
+    /**
+     * Envía un correo cuyo cuerpo HTML ya está compuesto (comunicados, issue #123).
+     * A diferencia de los correos automáticos, aquí no hay plantilla Thymeleaf:
+     * el cuerpo se envuelve en el documento de marca y se entrega tal cual.
+     */
+    void sendRaw(String to, String subject, String htmlBody);
 
     default String generatePaymentReference(LocalDateTime orderDate, String orderId) {
         return "merch " + orderDate.getYear() + " " + orderId;

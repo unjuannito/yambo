@@ -31,6 +31,13 @@ pipeline {
         )
     }
 
+    options {
+        // Un solo build a la vez por rama: un push nuevo cancela el build anterior.
+        // Varios builds de develop a la vez saturaban el BUILD_HOST (.21) y se
+        // quedaban colgados en Sonar (2026-11-30).
+        disableConcurrentBuilds(abortPrevious: true)
+    }
+
     environment {
         // ── Credenciales Jenkins (configurar en Manage Jenkins → Credentials) ──
         //   yambo-ssh-key        : SSH private key (id_deploy) para BUILD_HOST
@@ -129,7 +136,14 @@ pipeline {
                     }
 
                     // Cambios (solo main/develop hacen deploy)
-                    def baseRef = (env.IS_MAIN == 'true') ? 'HEAD~1' : 'HEAD~1'
+                    // Se compara con el último build de la rama que terminó bien, no solo con
+                    // el commit anterior: si un build falla, sus cambios siguen pendientes
+                    // y el siguiente los vuelve a probar. Sin build previo correcto (o si ese
+                    // commit ya no existe), HEAD~1.
+                    def lastGood = env.GIT_PREVIOUS_SUCCESSFUL_COMMIT
+                    def lastGoodExists = lastGood && sh(script: "git cat-file -e ${lastGood}^{commit}", returnStatus: true) == 0
+                    def baseRef = lastGoodExists ? lastGood : 'HEAD~1'
+                    echo "Cambios desde ${baseRef}"
                     def changedFiles = sh(
                         script: "git diff --name-only ${baseRef}...HEAD || true",
                         returnStdout: true

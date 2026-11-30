@@ -11,7 +11,7 @@
 	</parent>
 	<groupId>es.yambo-alco</groupId>
 	<artifactId>web</artifactId>
-	<version>1.20.0</version>
+	<version>1.21.0</version>
 	<name>web</name>
 	<description>Web backend for Yambo&apos;s web page</description>
 
@@ -67,6 +67,12 @@
 		<dependency>
 			<groupId>org.thymeleaf.extras</groupId>
 			<artifactId>thymeleaf-extras-springsecurity6</artifactId>
+		</dependency>
+		<!-- layout:decorate/layout:fragment (base email layout, issue #123) -->
+		<dependency>
+			<groupId>nz.net.ultraq.thymeleaf</groupId>
+			<artifactId>thymeleaf-layout-dialect</artifactId>
+			<version>3.4.0</version>
 		</dependency>
 
 		<!-- Database Drivers -->

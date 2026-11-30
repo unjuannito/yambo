@@ -66,6 +66,39 @@ class HtmlMailServiceTest {
         lenient().when(settingsService.getDomain()).thenReturn("https://yambo-alco.es");
     }
 
+    @Test
+    void appliesCustomSubjectEvenWhenTheBodyUsesTheOriginalTemplate() throws Exception {
+        var repository = mock(es.yambo_alco.web.repository.EmailTemplateRepository.class);
+        var renderer = mock(EmailRenderer.class);
+        ReflectionTestUtils.setField(htmlMailService, "emailTemplateRepository", repository);
+        ReflectionTestUtils.setField(htmlMailService, "emailRenderer", renderer);
+        when(repository.findByKey("invitation")).thenReturn(java.util.Optional.of(
+                es.yambo_alco.web.model.EmailTemplate.builder().key("invitation").subject("Hola ${userName}").body(null).build()));
+        when(renderer.renderSubject(eq("invitation"), eq("Hola ${userName}"), any())).thenReturn("Hola Ana");
+        when(mailSender.createMimeMessage()).thenReturn(mimeMessage);
+        when(templateEngine.process(eq("emails/invitation"), any())).thenReturn("<p>Original</p>");
+        htmlMailService.sendInvitation("ana@example.com", "Asunto original", "https://yambo-alco.es/registro");
+        verify(mimeMessage).setSubject("Hola Ana", "UTF-8");
+        verify(templateEngine).process(eq("emails/invitation"), any());
+    }
+
+    @Test
+    void appliesSavedHeaderValuesToActualDeliveryContext() {
+        when(mailSender.createMimeMessage()).thenReturn(mimeMessage);
+        when(templateEngine.process(eq("emails/invitation"), any())).thenReturn("<html>Correo</html>");
+        when(settingsService.getEmailVariables("invitation")).thenReturn(java.util.Map.of(
+                "headerTitle", "Bienvenido a la asociación", "headerColor", "#23834d", "emailDate", "13/11/2026 10:00"));
+
+        htmlMailService.sendInvitation("user@example.com", "Invitación", "https://yambo-alco.es/registro");
+
+        var context = ArgumentCaptor.forClass(Context.class);
+        verify(templateEngine).process(eq("emails/invitation"), context.capture());
+        assertThat(context.getValue().getVariable("headerTitle")).isEqualTo("Bienvenido a la asociación");
+        assertThat(context.getValue().getVariable("headerColor")).isEqualTo("#23834d");
+        assertThat(context.getValue().getVariable("emailDate")).isEqualTo("13/11/2026 10:00");
+        verify(mailSender).send(mimeMessage);
+    }
+
     // ── Invitation ───────────────────────────────────────────────────────
 
     @Test
