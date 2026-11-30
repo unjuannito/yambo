@@ -5,6 +5,7 @@ import es.yambo_alco.web.config.TestSecurityConfig;
 import es.yambo_alco.web.exception.BadRequestException;
 import es.yambo_alco.web.exception.ResourceNotFoundException;
 import es.yambo_alco.web.model.Settings;
+import es.yambo_alco.web.service.IndexNowService;
 import es.yambo_alco.web.service.SettingsService;
 import es.yambo_alco.web.service.oauth.OAuthProvider;
 import es.yambo_alco.web.service.oauth.OAuthProviderRegistry;
@@ -48,6 +49,9 @@ class SettingsControllerTest {
 
     @MockitoBean
     private OAuthProvider googleProvider;
+
+    @MockitoBean
+    private IndexNowService indexNowService;
 
     @BeforeEach
     void setUp() {
@@ -910,12 +914,28 @@ class SettingsControllerTest {
         when(settingsService.isIndexNowEnabled()).thenReturn(true);
         when(settingsService.getIndexNowKey()).thenReturn("abcdef12345678");
         when(settingsService.getDomain()).thenReturn("https://yambo.cabrasky.net");
+        when(indexNowService.getInactiveReason()).thenReturn(null);
 
         mockMvc.perform(get("/admin/settings/indexnow"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true))
                 .andExpect(jsonPath("$.enabled").value(true))
                 .andExpect(jsonPath("$.key").value("abcdef12345678"))
                 .andExpect(jsonPath("$.siteUrl").value("https://yambo.cabrasky.net"));
+    }
+
+    @Test
+    @WithMockUser
+    void getIndexNowConfig_OutsideThePublicSite_ShouldSayWhyItIsInactive() throws Exception {
+        when(settingsService.isIndexNowEnabled()).thenReturn(true);
+        when(settingsService.getIndexNowKey()).thenReturn("abcdef12345678");
+        when(settingsService.getDomain()).thenReturn("https://dev.yambo.cabrasky.net");
+        when(indexNowService.getInactiveReason()).thenReturn(IndexNowService.InactiveReason.NOT_PUBLIC_SITE);
+
+        mockMvc.perform(get("/admin/settings/indexnow"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false))
+                .andExpect(jsonPath("$.inactiveReason").value("NOT_PUBLIC_SITE"));
     }
 
     @Test

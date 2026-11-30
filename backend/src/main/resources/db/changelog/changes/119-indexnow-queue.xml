@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Cola de avisos a IndexNow (issue #139): URLs públicas que han cambiado y aún no se
+        han avisado. En la base de datos para no perder avisos al reiniciar o desplegar, y
+        para que dos réplicas del backend no envíen la misma URL.
+
+        - url: clave primaria, así una URL solo está una vez en la cola.
+        - next_attempt_at: cuándo se puede enviar. Al coger un lote se adelanta unos minutos,
+          para que otra réplica no lo coja mientras se envía.
+        - attempts: fallos transitorios acumulados; al llegar al máximo se descarta.
+    -->
+    <changeSet id="119-indexnow-queue" author="cabrasky">
+        <createTable tableName="indexnow_queue">
+            <column name="url" type="varchar(2048)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="attempts" type="int" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="next_attempt_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="indexnow_queue" indexName="idx_indexnow_queue_next_attempt">
+            <column name="next_attempt_at"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

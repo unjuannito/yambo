@@ -3,6 +3,7 @@ package es.yambo_alco.web.controller;
 import es.yambo_alco.web.config.MailConfig;
 import es.yambo_alco.web.exception.BadRequestException;
 import es.yambo_alco.web.model.Settings;
+import es.yambo_alco.web.service.IndexNowService;
 import es.yambo_alco.web.service.SettingsService;
 import es.yambo_alco.web.service.oauth.OAuthProviderRegistry;
 import jakarta.validation.Valid;
@@ -27,6 +28,7 @@ public class SettingsController {
     private final SettingsService settingsService;
     private final MailConfig mailConfig;
     private final OAuthProviderRegistry oauthProviderRegistry;
+    private final IndexNowService indexNowService;
 
     @GetMapping
     @PreAuthorize("@permissionCheck.hasPermission('settings', 'read')")
@@ -282,6 +284,8 @@ public class SettingsController {
         config.setEnabled(settingsService.isIndexNowEnabled());
         config.setKey(settingsService.getIndexNowKey());
         config.setSiteUrl(settingsService.getDomain());
+        config.setInactiveReason(indexNowService.getInactiveReason());
+        config.setActive(config.getInactiveReason() == null);
         return ResponseEntity.ok(config);
     }
 
@@ -430,6 +434,9 @@ public class SettingsController {
         private String key;
         /** Dominio de la web (app.domain): las URLs que se avisan y el fichero de la clave cuelgan de él. */
         private String siteUrl;
+        /** Si se está avisando de verdad; si no, {@code inactiveReason} dice por qué. */
+        private boolean active;
+        private IndexNowService.InactiveReason inactiveReason;
     }
 
     // ── OAuth Settings ──
