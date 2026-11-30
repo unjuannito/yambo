@@ -118,4 +118,6 @@
     <include file="db/changelog/changes/107-subsidy-logo-uploads.xml"/>
     <include file="db/changelog/changes/108-subsidy-slug.xml"/>
     <include file="db/changelog/changes/109-notification-tray.xml"/>
+    <include file="db/changelog/changes/110-project-roles.xml"/>
+    <include file="db/changelog/changes/111-project-role-permissions.xml"/>
 </databaseChangeLog>
