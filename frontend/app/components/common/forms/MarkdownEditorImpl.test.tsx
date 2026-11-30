@@ -11,6 +11,11 @@ vi.mock("~/services/fileService", () => ({
     },
 }));
 
+// The toolbar uses our own image button (it needs MDXEditor's realm via usePublisher).
+vi.mock("./MarkdownInsertImageButton", () => ({
+    default: () => <div data-testid="image" />,
+}));
+
 vi.mock("@mdxeditor/editor", () => {
     const pluginFactory = (name: string) => () => ({ name });
 
@@ -38,7 +43,6 @@ vi.mock("@mdxeditor/editor", () => {
     const BlockTypeSelect = () => <div data-testid="block-type" />;
     const ListsToggle = () => <div data-testid="lists" />;
     const CreateLink = () => <div data-testid="link" />;
-    const InsertImage = () => <div data-testid="image" />;
     const InsertTable = () => <div data-testid="table" />;
 
     return {
@@ -53,7 +57,6 @@ vi.mock("@mdxeditor/editor", () => {
         BlockTypeSelect,
         ListsToggle,
         CreateLink,
-        InsertImage,
         codeBlockPlugin: pluginFactory("codeblock"),
         codeMirrorPlugin: pluginFactory("codemirror"),
         frontmatterPlugin: pluginFactory("frontmatter"),
