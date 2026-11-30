@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Link, useParams } from "react-router";
 import type { IssueDetail, IssueStatus, IssueWatcher } from "~/types/issueType";
+import type { StaffVisual } from "~/types/userType";
 import { issueService } from "~/services/issueService";
 import { orderService, type OrderProduct } from "~/services/orderService";
 import { IssueStatusBadge, IssueCommentForm, IssueSidebarInfo, IssueChatMessage } from "~/components/issues";
@@ -77,6 +78,7 @@ export default function IssueDetailPage() {
         createdAt: string;
         userId: string;
         userName: string;
+        userVisual?: StaffVisual | null;
         status?: IssueStatus;
         isDescription?: boolean;
     };
@@ -90,6 +92,7 @@ export default function IssueDetailPage() {
             createdAt: issue.createdAt,
             userId: issue.createdBy,
             userName: issue.userName || issue.createdBy,
+            userVisual: issue.userVisual,
             isDescription: true,
         };
 
@@ -101,6 +104,7 @@ export default function IssueDetailPage() {
                 createdAt: comment.createdAt,
                 userId: comment.userId,
                 userName: comment.userName || "Usuario",
+                userVisual: comment.userVisual,
                 status: comment.status,
             }));
 

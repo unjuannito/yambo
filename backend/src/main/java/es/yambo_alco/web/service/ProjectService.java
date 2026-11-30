@@ -8,6 +8,7 @@ import es.yambo_alco.web.model.enums.SeoEntityType;
 import es.yambo_alco.web.repository.ProjectGroupRepository;
 import es.yambo_alco.web.repository.ProjectRepository;
 import es.yambo_alco.web.repository.spec.ProjectSpecifications;
+import es.yambo_alco.web.util.PublicPaths;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -25,6 +26,7 @@ public class ProjectService {
     private final ProjectGroupRepository projectGroupRepository;
     private final SeoMetadataService seoMetadataService;
     private final SlugService slugService;
+    private final IndexNowService indexNowService;
 
     private static final Pattern EMAIL_PATTERN =
             Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
@@ -72,6 +74,7 @@ public class ProjectService {
         projectGroupRepository.save(projectLevelGroup);
 
         seoMetadataService.generateAndSaveForProject(saved);
+        indexNowService.notifyChanged(PublicPaths.PROJECTS, null, PublicPaths.project(project));
         return saved;
     }
 
@@ -81,6 +84,7 @@ public class ProjectService {
         // Validate before touching the entity; null keeps the current value, blank clears it
         String normalizedEmail = normalizeCoordinationEmail(coordinationEmail);
         Project project = getProjectById(projectId);
+        String oldPath = PublicPaths.project(project);
 
         boolean seoRelevantChange = false;
 
@@ -134,6 +138,7 @@ public class ProjectService {
             seoMetadataService.generateAndSaveForProject(saved);
         }
 
+        indexNowService.notifyChanged(PublicPaths.PROJECTS, oldPath, PublicPaths.project(project));
         return saved;
     }
 
@@ -159,5 +164,6 @@ public class ProjectService {
         Project project = getProjectById(projectId);
         seoMetadataService.deleteByEntity(SeoEntityType.PROJECT, projectId);
         projectRepository.delete(project);
+        indexNowService.notifyChanged(PublicPaths.PROJECTS, PublicPaths.project(project), null);
     }
 }

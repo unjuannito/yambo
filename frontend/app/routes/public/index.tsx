@@ -19,6 +19,7 @@ import {
     getPublicNotices,
     getContactSettings,
     getPublicSubsidies,
+    backendUnavailable,
 } from "~/services/publicService.server";
 import { getSiteUrl } from "~/utils/env.server";
 import { organizationJsonLd, webSiteJsonLd } from "~/utils/jsonld";
@@ -48,13 +49,18 @@ interface SectionConfig {
 }
 
 export async function loader() {
+    // Solo la configuración de la portada es imprescindible (decide qué secciones se pintan):
+    // si falla, 503. Las secciones secundarias que fallen se pintan vacías y la portada
+    // sigue sirviendo su contenido y sus enlaces en vez de caer entera con un 500.
     const [settings, contactSettings, projects, staff, activities, notices, subsidies] = await Promise.all([
-        getHomeSettings(),
-        getContactSettings(),
-        getFeaturedProjects(),
-        getStaff(),
-        getPublicActivities(),
-        getPublicNotices(),
+        getHomeSettings().catch(() => {
+            throw backendUnavailable();
+        }),
+        getContactSettings().catch((): Record<string, string> => ({})),
+        getFeaturedProjects().catch(() => []),
+        getStaff().catch(() => []),
+        getPublicActivities().catch(() => []),
+        getPublicNotices().catch(() => []),
         getPublicSubsidies().catch(() => []),
     ]);
     return { settings, contactSettings, projects, staff, activities, notices, subsidies: subsidiesVisibleOn(subsidies, HOME_PLACEMENT), siteUrl: getSiteUrl() };

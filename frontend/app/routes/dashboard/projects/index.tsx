@@ -7,7 +7,7 @@ import { faEnvelope, faMagnifyingGlass, faPenToSquare, faUserPlus } from "@forta
 import type { User } from "~/types/userType";
 import { RequirePermission } from "~/components/common/RequirePermission";
 import ButtonComponent from "~/components/common/forms/ButtonComponent";
-import ElephantAvatar from "~/components/ElephantAvatar";
+import { StaffPortrait } from "~/components/StaffPortrait";
 import { AddPersonModal } from "~/components/dashboard/team/AddPersonModal";
 import { GiveAccessModal } from "~/components/dashboard/team/GiveAccessModal";
 import { adminUserService } from "~/services/adminUserService";
@@ -15,7 +15,6 @@ import { useAuth } from "~/hooks/useAuth";
 import { getErrorMessage } from "~/types/error";
 import { loadAssignTargets, type AssignTarget } from "~/utils/groupOptions";
 import { projectColor } from "~/utils/projectColor";
-import { ResponsiveImage } from "~/components/common/ResponsiveImage";
 
 type StatusFilter = "all" | "noAccount" | "incomplete" | "noProject";
 
@@ -101,11 +100,13 @@ export default function TeamDirectory() {
         return (
             <div key={user.id} className="flex flex-col rounded-2xl bg-white shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-all duration-200">
                 <div className="relative w-full aspect-[5/6] overflow-hidden">
-                    {user.staff?.photo ? (
-                        <ResponsiveImage src={user.staff.photo} alt={displayName} className="w-full h-full object-cover" sizes="(min-width: 1280px) 20vw, (min-width: 640px) 33vw, 50vw" maxWidth={480} />
-                    ) : (
-                        <ElephantAvatar seed={user.id} config={user.staff?.avatar} title={displayName} className="w-full h-full" />
-                    )}
+                    <StaffPortrait
+                        seed={user.id}
+                        name={displayName}
+                        visual={user.staff ?? {}}
+                        sizes="(min-width: 1280px) 20vw, (min-width: 640px) 33vw, 50vw"
+                        maxWidth={480}
+                    />
                     {user.hasAccount === false && (
                         <span className="absolute top-2 left-2 text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-yambo-black/80 text-white">
                             {t("staff.noAccount")}

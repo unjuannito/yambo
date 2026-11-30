@@ -6,6 +6,7 @@
 import type { MetaDescriptor } from "react-router";
 import type { Activity } from "~/types/activity";
 import { stripMarkdown } from "~/utils/activity-helpers";
+import { endOfMadridDay, madridInstant } from "~/utils/madridTime";
 
 const SITE_NAME = "Yambo";
 const DESCRIPTION_MAX = 160;
@@ -29,13 +30,51 @@ export function metaDescription(text: string, max = DESCRIPTION_MAX): string {
     return `${(lastSpace > max / 2 ? cut.slice(0, lastSpace) : cut).replace(/[\s.,;:]+$/, "")}…`;
 }
 
+type ActivityDates = Pick<Activity, "date" | "endDate" | "status">;
+
 /**
- * Una actividad se indexa mientras está por venir: ni cancelada ni pasada.
- * Lo comparten la página de detalle (robots), el sitemap y los listados.
+ * Días que una actividad terminada sigue en el índice como archivo.
+ *
+ * Las actividades no tienen crónica propia: su ficha (descripción, fotos, proyecto,
+ * subvención que la financia) es el registro público de lo que hizo la asociación,
+ * así que se conserva un año tras terminar. Pasado ese tiempo pasa a `noindex`
+ * (la URL sigue funcionando para quien tenga el enlace).
  */
-export function isIndexableActivity(activity: Pick<Activity, "date" | "status">, now = new Date()): boolean {
-    if (activity.status?.value === "CANCELLED" || !activity.date) return false;
-    return new Date(activity.date) >= now;
+export const ACTIVITY_ARCHIVE_DAYS = 365;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Cuándo termina una actividad, en hora de Madrid: su fecha de fin o, si no tiene,
+ * el final del día en que empieza. `null` si no tiene fecha.
+ */
+export function activityEndsAt(activity: Pick<Activity, "date" | "endDate">): Date | null {
+    if (activity.endDate) {
+        const end = madridInstant(activity.endDate);
+        if (!Number.isNaN(end.getTime())) return end;
+    }
+    if (!activity.date) return null;
+    const start = madridInstant(activity.date);
+    return Number.isNaN(start.getTime()) ? null : endOfMadridDay(start);
+}
+
+/** Por venir o en curso: no cancelada y sin terminar (no deja de serlo al empezar). */
+export function isUpcomingActivity(activity: ActivityDates, now = new Date()): boolean {
+    if (activity.status?.value === "CANCELLED") return false;
+    const end = activityEndsAt(activity);
+    return end !== null && end >= now;
+}
+
+/**
+ * Política de indexación de actividades, compartida por la ficha (robots), el sitemap
+ * y los listados: se indexan las que están por venir o en curso y, como archivo, las
+ * terminadas hace menos de {@link ACTIVITY_ARCHIVE_DAYS} días. Las canceladas y las
+ * que no tienen fecha, nunca.
+ */
+export function isIndexableActivity(activity: ActivityDates, now = new Date()): boolean {
+    if (activity.status?.value === "CANCELLED") return false;
+    const end = activityEndsAt(activity);
+    if (end === null) return false;
+    return now.getTime() - end.getTime() <= ACTIVITY_ARCHIVE_DAYS * DAY_MS;
 }
 
 export interface PageMeta {

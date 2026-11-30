@@ -5,6 +5,7 @@ import es.yambo_alco.web.config.TestSecurityConfig;
 import es.yambo_alco.web.exception.BadRequestException;
 import es.yambo_alco.web.exception.ResourceNotFoundException;
 import es.yambo_alco.web.model.Settings;
+import es.yambo_alco.web.service.IndexNowService;
 import es.yambo_alco.web.service.SettingsService;
 import es.yambo_alco.web.service.oauth.OAuthProvider;
 import es.yambo_alco.web.service.oauth.OAuthProviderRegistry;
@@ -48,6 +49,9 @@ class SettingsControllerTest {
 
     @MockitoBean
     private OAuthProvider googleProvider;
+
+    @MockitoBean
+    private IndexNowService indexNowService;
 
     @BeforeEach
     void setUp() {
@@ -900,5 +904,73 @@ class SettingsControllerTest {
         verify(settingsService).setOAuthProviderEnabled("google", true);
         verify(settingsService, never()).setOAuthProviderClientId(anyString(), anyString());
         verify(settingsService, never()).setOAuthProviderClientSecret(anyString(), anyString());
+    }
+
+    // ── IndexNow ──
+
+    @Test
+    @WithMockUser
+    void getIndexNowConfig_ShouldReturnSettingsAndDomain() throws Exception {
+        when(settingsService.isIndexNowEnabled()).thenReturn(true);
+        when(settingsService.getIndexNowKey()).thenReturn("abcdef12345678");
+        when(settingsService.getDomain()).thenReturn("https://yambo.cabrasky.net");
+        when(indexNowService.getInactiveReason()).thenReturn(null);
+
+        mockMvc.perform(get("/admin/settings/indexnow"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.key").value("abcdef12345678"))
+                .andExpect(jsonPath("$.siteUrl").value("https://yambo.cabrasky.net"));
+    }
+
+    @Test
+    @WithMockUser
+    void getIndexNowConfig_OutsideThePublicSite_ShouldSayWhyItIsInactive() throws Exception {
+        when(settingsService.isIndexNowEnabled()).thenReturn(true);
+        when(settingsService.getIndexNowKey()).thenReturn("abcdef12345678");
+        when(settingsService.getDomain()).thenReturn("https://dev.yambo.cabrasky.net");
+        when(indexNowService.getInactiveReason()).thenReturn(IndexNowService.InactiveReason.NOT_PUBLIC_SITE);
+
+        mockMvc.perform(get("/admin/settings/indexnow"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false))
+                .andExpect(jsonPath("$.inactiveReason").value("NOT_PUBLIC_SITE"));
+    }
+
+    @Test
+    @WithMockUser
+    void updateIndexNowConfig_WithKeyAndEnabled_ShouldSaveBoth() throws Exception {
+        mockMvc.perform(put("/admin/settings/indexnow")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"enabled\": true, \"key\": \"abcdef12345678\"}"))
+                .andExpect(status().isOk());
+
+        verify(settingsService).setIndexNowKey("abcdef12345678");
+        verify(settingsService).setIndexNowEnabled(true);
+    }
+
+    @Test
+    @WithMockUser
+    void updateIndexNowConfig_WithInvalidKey_ShouldReturnBadRequest() throws Exception {
+        mockMvc.perform(put("/admin/settings/indexnow")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"key\": \"corta\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(settingsService, never()).setIndexNowKey(anyString());
+    }
+
+    @Test
+    @WithMockUser
+    void updateIndexNowConfig_EnablingWithoutKey_ShouldReturnBadRequest() throws Exception {
+        when(settingsService.getIndexNowKey()).thenReturn("");
+
+        mockMvc.perform(put("/admin/settings/indexnow")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"enabled\": true}"))
+                .andExpect(status().isBadRequest());
+
+        verify(settingsService, never()).setIndexNowEnabled(anyBoolean());
     }
 }

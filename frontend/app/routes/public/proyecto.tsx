@@ -18,12 +18,9 @@ import { ResponsiveImage } from "~/components/common/ResponsiveImage";
 import { projectCardVersion, shareImagePaths } from "~/utils/shareCards";
 
 export async function loader({ params }: Route.LoaderArgs) {
-  let project: ProjectDetail;
-  try {
-    project = await getProjectDetail(params.projectId!);
-  } catch {
-    throw new Response(null, { status: 404, statusText: "Not Found" });
-  }
+  // 404 si no existe o no es público, 503 si el backend no responde (ver publicService).
+  // Antes cualquier fallo daba 404, así que una caída del backend retiraba la página.
+  const project: ProjectDetail = await getProjectDetail(params.projectId!);
   // Los enlaces antiguos llevan el id: se envían a la URL con nombre
   if (project.slug && params.projectId !== project.slug) {
     throw redirect(projectPath(project), 301);

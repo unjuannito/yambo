@@ -6,7 +6,7 @@ import InputComponent from "~/components/common/forms/InputComponent";
 import ButtonComponent from "~/components/common/forms/ButtonComponent";
 import { LoadingSpinner } from "~/components/common/LoadingSpinner";
 import { ErrorMessage } from "~/components/common/ErrorMessage";
-import { settingsService, type EmailConfig, type UploadConfig, type OllamaConfig, type OAuthProviderConfig } from "~/services/settingsService";
+import { settingsService, type EmailConfig, type UploadConfig, type OllamaConfig, type OAuthProviderConfig, type IndexNowConfig } from "~/services/settingsService";
 import { getErrorMessage } from "~/types/error";
 import toast from "react-hot-toast";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -22,7 +22,7 @@ export function meta({}: Route.MetaArgs) {
     ];
 }
 
-type SettingsTab = "organization" | "application" | "bank" | "email" | "contact" | "upload" | "ai" | "oauth";
+type SettingsTab = "organization" | "application" | "bank" | "email" | "contact" | "upload" | "ai" | "searchEngines" | "oauth";
 
 export default function Settings() {
     const { t } = useTranslation();
@@ -68,6 +68,9 @@ export default function Settings() {
         model: "",
     });
 
+    // Search engines (IndexNow) settings; null si no se pudo cargar
+    const [indexNowConfig, setIndexNowConfig] = useState<IndexNowConfig | null>(null);
+
     // OAuth settings (array of providers)
     const [oauthProviders, setOauthProviders] = useState<OAuthProviderConfig[]>([]);
     const [showClientSecret, setShowClientSecret] = useState<Record<string, boolean>>({});
@@ -89,13 +92,14 @@ export default function Settings() {
             setLoading(true);
             setError(null);
 
-            const [allSettings, emailCfg, smtpCfg, uploadCfg, ollamaCfg, oauthProvidersData] = await Promise.all([
+            const [allSettings, emailCfg, smtpCfg, uploadCfg, ollamaCfg, oauthProvidersData, indexNowCfg] = await Promise.all([
                 settingsService.getAllSettings(),
                 settingsService.getEmailConfig(),
                 settingsService.getSmtpAdvancedConfig().catch(() => null),
                 settingsService.getUploadConfig(),
                 settingsService.getOllamaConfig(),
                 settingsService.getOAuthProviders().catch(() => []),
+                settingsService.getIndexNowConfig().catch(() => null),
             ]);
 
             const get = (key: string) => allSettings.find(s => s.key === key)?.value ?? "";
@@ -113,6 +117,7 @@ export default function Settings() {
             if (smtpCfg) setSmtpConfig(smtpCfg);
             setUploadConfig(uploadCfg);
             setOllamaConfig(ollamaCfg);
+            setIndexNowConfig(indexNowCfg);
 
             // OAuth providers
             setOauthProviders(oauthProvidersData);
@@ -223,6 +228,30 @@ export default function Settings() {
         }
     };
 
+    const handleSaveIndexNowSettings = async () => {
+        if (!indexNowConfig) return;
+        const key = indexNowConfig.key.trim();
+        if (key && !/^[a-zA-Z0-9-]{8,128}$/.test(key)) {
+            toast.error(t('settings.indexNowKeyInvalid'));
+            return;
+        }
+        if (indexNowConfig.enabled && !key) {
+            toast.error(t('settings.indexNowKeyRequired'));
+            return;
+        }
+        try {
+            setSavingTab("searchEngines");
+            await settingsService.updateIndexNowConfig({ enabled: indexNowConfig.enabled, key });
+            // El estado (activo o por qué no) lo decide el backend
+            setIndexNowConfig(await settingsService.getIndexNowConfig());
+            toast.success(t('settings.indexNowSaved'));
+        } catch (err) {
+            toast.error(getErrorMessage(err, t('settings.indexNowSaveError')));
+        } finally {
+            setSavingTab(null);
+        }
+    };
+
     const handleSaveOllamaSettings = async () => {
         try {
             setSavingTab("ai");
@@ -272,6 +301,7 @@ export default function Settings() {
         { key: "contact", label: t('settings.tabContact') },
         { key: "upload", label: t('settings.tabUpload') },
         { key: "ai", label: t('settings.tabAI') },
+        { key: "searchEngines", label: t('settings.tabSearchEngines') },
         { key: "oauth", label: "OAuth / Inicio de Sesión" },
     ];
 
@@ -494,6 +524,53 @@ export default function Settings() {
                                 </ButtonComponent>
                             </div>
                         </RequirePermission>
+                    </section>
+                )}
+
+                {activeTab === "searchEngines" && (
+                    <section className="bg-white rounded-2xl border border-gray-100 p-6 space-y-4">
+                        <h2 className="text-xl font-bold font-display text-yambo-black">{t('settings.sectionSearchEngines')}</h2>
+                        <p className="text-sm text-gray-400">{t('settings.searchEnginesHint')}</p>
+                        {!indexNowConfig ? (
+                            <p className="text-sm text-red-600">{t('settings.indexNowLoadError')}</p>
+                        ) : (
+                            <>
+                                <p
+                                    role="status"
+                                    className={`text-sm rounded-xl px-4 py-3 ${indexNowConfig.active ? "bg-yambo-green-50 text-yambo-green-700" : "bg-gray-50 text-gray-600"}`}
+                                >
+                                    {indexNowConfig.active
+                                        ? t('settings.indexNowActive', { siteUrl: indexNowConfig.siteUrl })
+                                        : t(`settings.indexNowInactive_${indexNowConfig.inactiveReason ?? "DISABLED"}`, { siteUrl: indexNowConfig.siteUrl })}
+                                </p>
+                                <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                                    <input
+                                        type="checkbox"
+                                        checked={indexNowConfig.enabled}
+                                        onChange={(e) => setIndexNowConfig({ ...indexNowConfig, enabled: e.target.checked })}
+                                    />
+                                    {t('settings.indexNowEnabled')}
+                                </label>
+                                <InputComponent label={t('settings.indexNowKey')} type="text" value={indexNowConfig.key} onChange={(e) => setIndexNowConfig({ ...indexNowConfig, key: e.target.value })} />
+                                <p className="text-sm text-gray-400">
+                                    {t('settings.indexNowKeyHint', { url: `${indexNowConfig.siteUrl.replace(/\/+$/, "")}/indexnow-key.txt` })}
+                                </p>
+                                <RequirePermission permission={{ obj: "settings", action: "update" }} redirect={false}>
+                                    <div className="flex justify-end gap-2">
+                                        <ButtonComponent
+                                            onClick={() => setIndexNowConfig({ ...indexNowConfig, key: crypto.randomUUID() })}
+                                            variant="secondary"
+                                            disabled={savingTab !== null}
+                                        >
+                                            {t('settings.indexNowGenerateKey')}
+                                        </ButtonComponent>
+                                        <ButtonComponent onClick={handleSaveIndexNowSettings} variant="primary" disabled={savingTab !== null}>
+                                            {savingTab === "searchEngines" ? t('common.saving') : t('settings.saveSearchEngines')}
+                                        </ButtonComponent>
+                                    </div>
+                                </RequirePermission>
+                            </>
+                        )}
                     </section>
                 )}
 

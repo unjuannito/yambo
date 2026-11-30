@@ -1,5 +1,6 @@
 package es.yambo_alco.web.controller;
 
+import es.yambo_alco.web.controller.dto.user.StaffVisualDto;
 import es.yambo_alco.web.exception.ForbiddenException;
 import es.yambo_alco.web.exception.BadRequestException;
 import es.yambo_alco.web.model.Issue;
@@ -72,7 +73,7 @@ public class IssueController {
 
         List<IssueComment> comments = issueService.getIssueComments(issueId);
 
-        return ResponseEntity.ok(new IssueDetailResponse(issue, comments, relatedProducts));
+        return ResponseEntity.ok(new IssueDetailResponse(issue, comments, relatedProducts, photoAudience()));
     }
 
     @GetMapping
@@ -142,7 +143,7 @@ public class IssueController {
         IssueComment comment = issueService.addComment(issueId, request.getText(), currentUser.getId(),
                 request.getStatus());
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(new IssueCommentResponse(comment));
+        return ResponseEntity.status(HttpStatus.CREATED).body(new IssueCommentResponse(comment, photoAudience()));
     }
 
     @PutMapping("/{issueId}/products")
@@ -153,11 +154,25 @@ public class IssueController {
         Issue issue = issueService.updateIssueProducts(issueId, request.getOrderedProductIds());
         List<OrderProduct> relatedProducts = issueService.getIssueProductsByIssueId(issue.getId());
         List<IssueComment> comments = issueService.getIssueComments(issue.getId());
-        return ResponseEntity.ok(new IssueDetailResponse(issue, comments, relatedProducts));
+        return ResponseEntity.ok(new IssueDetailResponse(issue, comments, relatedProducts, photoAudience()));
     }
 
     private void verifyAccessToIssue(Issue issue) {
         authService.getCurrentUser(true);
+    }
+
+    /**
+     * Who is reading the chat, worked out once per request: seeing the issue does not mean
+     * seeing the team's internal photos, only those who can read users get them.
+     */
+    private PhotoAudience photoAudience() {
+        return new PhotoAudience(authService.getCurrentUser(true), permissionCheckService.hasPermission("user", "read"));
+    }
+
+    record PhotoAudience(User viewer, boolean canSeeInternalPhotos) {
+        StaffVisualDto visualOf(User author) {
+            return StaffVisualDto.from(author, viewer, canSeeInternalPhotos);
+        }
     }
 
     /**
@@ -239,23 +254,27 @@ public class IssueController {
         private IssueStatus status;
         private String createdBy;
         private String userName;
+        /** How the creator is pictured in the chat; null for accounts without a team profile. */
+        private StaffVisualDto userVisual;
         private String createdAt;
         private String updatedAt;
         private List<IssueCommentResponse> comments;
         private List<RelatedProductResponse> relatedProducts;
 
-        public IssueDetailResponse(Issue issue, List<IssueComment> comments, List<OrderProduct> relatedProducts) {
+        public IssueDetailResponse(Issue issue, List<IssueComment> comments, List<OrderProduct> relatedProducts,
+                PhotoAudience audience) {
             this.id = issue.getId();
             this.orderedProductIds = relatedProducts.stream().map(OrderProduct::getId).toList();
             this.title = issue.getTitle();
             this.description = issue.getDescription();
             this.status = issue.getStatus();
             this.createdBy = issue.getCreatedBy();
-                this.userName = issue.getCreatedByUser() != null ? issue.getCreatedByUser().getName() : issue.getCreatedBy();
+            this.userName = issue.getCreatedByUser() != null ? issue.getCreatedByUser().getName() : issue.getCreatedBy();
+            this.userVisual = audience.visualOf(issue.getCreatedByUser());
             this.createdAt = issue.getCreatedAt().toString();
             this.updatedAt = issue.getUpdatedAt().toString();
             this.comments = comments.stream()
-                    .map(IssueCommentResponse::new)
+                    .map(comment -> new IssueCommentResponse(comment, audience))
                     .toList();
             this.relatedProducts = relatedProducts.stream()
                     .map(RelatedProductResponse::new)
@@ -295,15 +314,18 @@ public class IssueController {
         private String issueId;
         private String userId;
         private String userName;
+        /** How the author is pictured in the chat; null for accounts without a team profile. */
+        private StaffVisualDto userVisual;
         private IssueStatus status;
         private String text;
         private String createdAt;
 
-        public IssueCommentResponse(IssueComment comment) {
+        public IssueCommentResponse(IssueComment comment, PhotoAudience audience) {
             this.id = comment.getId();
             this.issueId = comment.getIssueId();
             this.userId = comment.getUserId();
             this.userName = comment.getUser() != null ? comment.getUser().getName() : comment.getUserId();
+            this.userVisual = audience.visualOf(comment.getUser());
             this.status = comment.getStatus();
             this.text = comment.getText();
             this.createdAt = comment.getCreatedAt().toString();

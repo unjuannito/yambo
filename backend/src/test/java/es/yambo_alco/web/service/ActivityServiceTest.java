@@ -36,6 +36,7 @@ public class ActivityServiceTest {
     private UserRepository userRepository;
     private ActivityService activityService;
     private ActivityWaitlistService activityWaitlistService;
+    private IndexNowService indexNowService;
 
     private Project testProject;
     private User testManager;
@@ -46,9 +47,11 @@ public class ActivityServiceTest {
         projectRepository = Mockito.mock(ProjectRepository.class);
         userRepository = Mockito.mock(UserRepository.class);
         activityWaitlistService = Mockito.mock(ActivityWaitlistService.class);
+        indexNowService = Mockito.mock(IndexNowService.class);
         activityService = new ActivityService(activityRepository, projectRepository, userRepository, activityWaitlistService,
                 new SlugService(projectRepository, activityRepository, Mockito.mock(NoticeRepository.class),
-                        Mockito.mock(es.yambo_alco.web.repository.SubsidyRepository.class)));
+                        Mockito.mock(es.yambo_alco.web.repository.SubsidyRepository.class)),
+                indexNowService);
 
         testProject = Project.builder()
                 .id("PRJ00001")
@@ -391,6 +394,43 @@ public class ActivityServiceTest {
 
         // Then
         verify(activityRepository).delete(activity);
+    }
+
+    @Test
+    public void updateActivity_MakingItPrivate_ShouldNotifyTheUrlItHad() {
+        // Given
+        Activity activity = Activity.builder()
+                .id("ACT00001")
+                .slug("campamento")
+                .name("Campamento")
+                .isPublic(true)
+                .project(testProject)
+                .build();
+        when(activityRepository.findById("ACT00001")).thenReturn(Optional.of(activity));
+
+        // When
+        activityService.updateActivity("ACT00001", null, null, null, null, null, null, null, null, false, null, null);
+
+        // Then
+        verify(indexNowService).notifyChanged("/actividades", "/actividades/campamento", null);
+    }
+
+    @Test
+    public void deleteActivity_WhenPublic_ShouldNotifyTheUrlItHad() {
+        // Given
+        Activity activity = Activity.builder()
+                .id("ACT00001")
+                .name("Workshop")
+                .isPublic(true)
+                .project(testProject)
+                .build();
+        when(activityRepository.findById("ACT00001")).thenReturn(Optional.of(activity));
+
+        // When
+        activityService.deleteActivity("ACT00001");
+
+        // Then
+        verify(indexNowService).notifyChanged("/actividades", "/actividades/ACT00001", null);
     }
 
     @Test

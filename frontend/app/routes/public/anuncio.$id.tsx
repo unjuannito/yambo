@@ -1,4 +1,4 @@
-import { useLoaderData } from "react-router";
+import { isRouteErrorResponse, redirect, useLoaderData, useRouteError } from "react-router";
 import { getPublicNotice } from "~/services/publicService.server";
 import type { Notice } from "~/services/noticeService";
 import { getSiteUrl } from "~/utils/env.server";
@@ -12,17 +12,17 @@ function getImageSrc(notice: Notice): string | null {
 }
 
 export async function loader({ params }: { params: { id: string } }) {
-    const siteUrl = getSiteUrl();
-    try {
-        const notice = await getPublicNotice(params.id);
-        return { notice, notFound: false, siteUrl };
-    } catch {
-        return { notice: null, notFound: true, siteUrl };
+    // 404 si no existe o no es público, 503 si el backend no responde (ver publicService)
+    const notice = await getPublicNotice(params.id);
+    // Los enlaces antiguos llevan el id: se envían a la URL con nombre
+    if (notice.slug && params.id !== notice.slug) {
+        throw redirect(`/anuncios/${notice.slug}`, 301);
     }
+    return { notice, siteUrl: getSiteUrl() };
 }
 
-export function meta({ data: routeData }: { data: { notice: Notice | null; notFound: boolean; siteUrl: string } }) {
-    if (routeData.notFound || !routeData.notice) {
+export function meta({ data: routeData }: { data?: { notice: Notice; siteUrl: string } }) {
+    if (!routeData?.notice) {
         return [
             { title: "Anuncio no encontrado - Yambo" },
             { name: "description", content: "El anuncio solicitado no está disponible." },
@@ -47,11 +47,11 @@ export function meta({ data: routeData }: { data: { notice: Notice | null; notFo
     ];
 }
 
-export default function NoticeDetailView() {
-    const { notice, notFound } = useLoaderData<typeof loader>();
-
-    if (notFound || !notice) {
-        return (
+/** El aviso de siempre, pero con el estado real (404) en vez de una página con 200. */
+export function ErrorBoundary() {
+    const error = useRouteError();
+    if (!isRouteErrorResponse(error) || error.status !== 404) throw error;
+    return (
             <div className="max-w-4xl mx-auto px-4 py-24 text-center">
                 <h1 className="text-4xl font-extrabold font-display text-yambo-black mb-4">
                     Anuncio no encontrado
@@ -67,8 +67,10 @@ export default function NoticeDetailView() {
                 </a>
             </div>
         );
-    }
+}
 
+export default function NoticeDetailView() {
+    const { notice } = useLoaderData<typeof loader>();
     const imageSrc = getImageSrc(notice);
 
     return (

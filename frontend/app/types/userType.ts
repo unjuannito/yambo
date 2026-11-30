@@ -13,6 +13,15 @@ export type NotificationPreferences = {
 };
 
 /**
+ * Cómo se ve a alguien del equipo: su foto (si quien mira puede verla) y su elefante.
+ * Sin foto, el elefante pasa a ser la imagen; sin elefante personalizado, el de Yambo por defecto.
+ */
+export interface StaffVisual {
+    photo?: string | null;
+    avatar?: Partial<ElephantAvatarConfig> | null;
+}
+
+/**
  * Datos propios de un miembro del equipo (extensión 1:1 del usuario).
  * Solo viene informado mientras el usuario es staff: añadido a mano (`manual`)
  * o con un rol de monitor/coordinador en algún grupo.

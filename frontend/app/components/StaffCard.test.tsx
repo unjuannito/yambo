@@ -71,3 +71,28 @@ describe("StaffCard role badges", () => {
         expect([...container.querySelectorAll("span")].map((el) => el.textContent)).toEqual(["Peques"]);
     });
 });
+
+describe("StaffCard photo and elephant", () => {
+    it("shows the authorised photo with the elephant on the card and in the profile", () => {
+        render(<StaffCard member={{ ...member, photo: "/uploads/lau.jpg" }} />);
+
+        expect(screen.getByRole("img", { name: "Lau" })).toHaveAttribute("src", "/uploads/lau.jpg");
+        expect(screen.getByRole("img", { name: "Elefante de Lau" })).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button"));
+
+        expect(screen.getAllByRole("img", { name: "Elefante de Lau" })).toHaveLength(2);
+        expect(screen.getByText("Su elefante de Yambo")).toBeInTheDocument();
+    });
+
+    it("uses the elephant as the main picture when the site gets no photo", () => {
+        const { container } = render(<StaffCard member={member} />);
+
+        expect(container.querySelector("img")).toBeNull();
+        expect(screen.getByRole("img", { name: "Lau" }).tagName.toLowerCase()).toBe("svg");
+
+        fireEvent.click(screen.getByRole("button"));
+
+        expect(screen.queryByText("Su elefante de Yambo")).not.toBeInTheDocument();
+    });
+});
