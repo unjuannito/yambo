@@ -27,16 +27,20 @@ import { getAppearanceSettings } from "./services/publicService.server";
 import { normalizeAppearance, themeStyleObject, themeDataAttrs } from "./lib/theme";
 import type { Appearance } from "./lib/theme";
 
-export function loader() {
+export async function loader() {
+    // Apariencia configurable (issue #125): se aplica a <html> en SSR.
+    // Si el backend no está disponible o no hay personalización → default.
+    // Hay que esperarla aquí: devuelta como promesa, Document recibía la promesa
+    // en vez del objeto y generaba los colores de marca con «undefined» (los
+    // verdes y morados quedaban inválidos y los botones verdes, invisibles).
+    const appearance = await getAppearanceSettings()
+        .then(a => normalizeAppearance(a))
+        .catch(() => normalizeAppearance(null));
     return {
         indexable: isSiteIndexable(),
         // Código de Search Console para verificar la propiedad por «prefijo de URL»
         googleSiteVerification: process.env.GOOGLE_SITE_VERIFICATION || null,
-        // Apariencia configurable (issue #125): se aplica a <html> en SSR.
-        // Si el backend no está disponible o no hay personalización → default.
-        appearance: getAppearanceSettings()
-            .then(a => normalizeAppearance(a))
-            .catch(() => normalizeAppearance(null)),
+        appearance,
     };
 }
 

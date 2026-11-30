@@ -304,6 +304,9 @@ export function themeDataAttrString(a: Appearance): string {
 
 /** Objeto de estilo (variables CSS) para el atributo style de SSR. Vacío si default. */
 export function themeStyleObject(a: Appearance): Record<string, string> {
+    // Sin colores válidos no se pisa el tema por defecto de app.css: unas
+    // variables con «undefined» dejarían toda la paleta de marca sin color.
+    if (!HEX_RE.test(String(a?.primaryColor)) || !HEX_RE.test(String(a?.accentColor))) return {};
     if (!isCustomAppearance(a)) return {};
     return cssVars(a);
 }
