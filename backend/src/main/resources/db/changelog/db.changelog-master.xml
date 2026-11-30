@@ -125,4 +125,5 @@
     <include file="db/changelog/changes/114-email-campaigns.xml"/>
     <include file="db/changelog/changes/115-email-template-import.xml"/>
     <include file="db/changelog/changes/116-editable-email-layouts.xml"/>
+    <include file="db/changelog/changes/117-admin-all-permissions.xml"/>
 </databaseChangeLog>

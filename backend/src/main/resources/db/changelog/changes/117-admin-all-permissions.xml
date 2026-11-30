@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        El perfil ADMIN (id = 'ADMIN', sembrado en 13-seed-permissions-data.xml)
+        debe tener todos los permisos.
+
+        Varios changelogs antiguos buscan el admin con
+        `id = 'PROF0001' OR LOWER(name) = 'admin'`. Eso no coincide con el perfil
+        real ('ADMIN' / 'Administrator'), así que se marcaron como ejecutados
+        (MARK_RAN) sin asignar nada. En develop, a 2026-11-30, a ADMIN le faltaban
+        LEGAL_PAGE (READ, UPDATE) y PROJECT_ROLE (CREATE, READ, UPDATE, DELETE).
+        Esos changelogs no se tocan: cambiar uno ya ejecutado rompe la validación
+        de checksums de Liquibase.
+
+        runAlways: se ejecuta en cada arranque. Es idempotente (solo inserta lo que
+        falta), así que un recurso nuevo cuyo changelog se olvide de ADMIN también
+        le llega en el siguiente despliegue.
+
+        Solo permisos sin condición (has_condition = false): un permiso condicionado
+        restringe el acceso a ciertos registros y no tiene sentido para el admin.
+    -->
+    <changeSet id="117-01-grant-all-permissions-to-admin" author="yambo" runAlways="true">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="1">SELECT COUNT(*) FROM profile WHERE id = 'ADMIN'</sqlCheck>
+        </preConditions>
+        <sql>
+            INSERT INTO profile_permission (profile_id, permission_id)
+            SELECT 'ADMIN', p.id
+            FROM permission p
+            WHERE p.has_condition = FALSE
+              AND NOT EXISTS (
+                  SELECT 1 FROM profile_permission pp
+                  WHERE pp.profile_id = 'ADMIN' AND pp.permission_id = p.id
+              );
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>
