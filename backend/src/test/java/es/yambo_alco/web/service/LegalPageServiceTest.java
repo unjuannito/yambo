@@ -22,6 +22,9 @@ class LegalPageServiceTest {
     @Mock
     private LegalPageRepository legalPageRepository;
 
+    @Mock
+    private IndexNowService indexNowService;
+
     @InjectMocks
     private LegalPageService legalPageService;
 

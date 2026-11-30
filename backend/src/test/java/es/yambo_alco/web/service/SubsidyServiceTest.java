@@ -56,6 +56,9 @@ class SubsidyServiceTest {
     @Mock
     private SlugService slugService;
 
+    @Mock
+    private IndexNowService indexNowService;
+
     @InjectMocks
     private SubsidyService subsidyService;
 

@@ -3,6 +3,7 @@ package es.yambo_alco.web.service;
 import es.yambo_alco.web.exception.ResourceNotFoundException;
 import es.yambo_alco.web.model.LegalPage;
 import es.yambo_alco.web.repository.LegalPageRepository;
+import es.yambo_alco.web.util.PublicPaths;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +15,7 @@ import java.util.List;
 public class LegalPageService {
 
     private final LegalPageRepository legalPageRepository;
+    private final IndexNowService indexNowService;
 
     // ── Public: only published pages ───────────────────────────────────
 
@@ -40,6 +42,7 @@ public class LegalPageService {
     @Transactional
     public LegalPage update(String id, String title, String content, boolean published) {
         LegalPage page = getById(id);
+        String oldPath = PublicPaths.legalPage(page);
         page.setTitle(title);
         page.setContent(content);
         page.setPublished(published);
@@ -47,6 +50,9 @@ public class LegalPageService {
             page.setPublishedAt(java.time.LocalDateTime.now());
         }
         page.setVersion(page.getVersion() + 1);
-        return legalPageRepository.save(page);
+        LegalPage saved = legalPageRepository.save(page);
+        // Las páginas legales no tienen listado propio: se enlazan desde el pie
+        indexNowService.notifyChanged(null, oldPath, PublicPaths.legalPage(page));
+        return saved;
     }
 }

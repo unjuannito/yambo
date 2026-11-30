@@ -10,6 +10,7 @@ import es.yambo_alco.web.repository.ActivityRepository;
 import es.yambo_alco.web.repository.ProjectRepository;
 import es.yambo_alco.web.repository.UserRepository;
 import es.yambo_alco.web.repository.spec.ActivitySpecifications;
+import es.yambo_alco.web.util.PublicPaths;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -30,6 +31,7 @@ public class ActivityService {
     private final UserRepository userRepository;
     private final ActivityWaitlistService activityWaitlistService;
     private final SlugService slugService;
+    private final IndexNowService indexNowService;
 
     public Activity getActivityById(@NonNull String id) {
         return activityRepository.findById(id)
@@ -85,13 +87,16 @@ public class ActivityService {
                 .slug(slugService.forActivity(name, date))
                 .build();
 
-        return activityRepository.save(activity);
+        Activity saved = activityRepository.save(activity);
+        indexNowService.notifyChanged(PublicPaths.ACTIVITIES, null, PublicPaths.activity(activity));
+        return saved;
     }
 
     public Activity updateActivity(@NonNull String id, String name, String description, String image, String location, BigDecimal price, LocalDateTime date,
                                    LocalDateTime endDate, ActivityStatus status, Boolean isPublic,
                                    String projectId, String managerId) {
         Activity activity = getActivityById(id);
+        String oldPath = PublicPaths.activity(activity);
 
         if (name != null && !name.trim().isEmpty()) {
             activity.setName(name.trim());
@@ -143,7 +148,9 @@ public class ActivityService {
             }
         }
 
-        return activityRepository.save(activity);
+        Activity saved = activityRepository.save(activity);
+        indexNowService.notifyChanged(PublicPaths.ACTIVITIES, oldPath, PublicPaths.activity(activity));
+        return saved;
     }
 
     public List<User> getStaffByProject(@NonNull String projectId) {
@@ -159,7 +166,9 @@ public class ActivityService {
 
     public void deleteActivity(@NonNull String id) {
         Activity activity = getActivityById(id);
+        String oldPath = PublicPaths.activity(activity);
         activityRepository.delete(activity);
+        indexNowService.notifyChanged(PublicPaths.ACTIVITIES, oldPath, null);
     }
 
     private void validateManagerBelongsToProject(User manager, String projectId) {
