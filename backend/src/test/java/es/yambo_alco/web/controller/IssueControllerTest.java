@@ -6,6 +6,8 @@ import es.yambo_alco.web.model.IssueComment;
 import es.yambo_alco.web.model.IssueWatcher;
 import es.yambo_alco.web.model.Order;
 import es.yambo_alco.web.model.OrderProduct;
+import es.yambo_alco.web.model.Staff;
+import es.yambo_alco.web.model.StaffAvatar;
 import es.yambo_alco.web.model.User;
 import es.yambo_alco.web.model.enums.IssueStatus;
 import es.yambo_alco.web.model.enums.OrderStatus;
@@ -46,6 +48,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = IssueController.class)
@@ -543,5 +546,107 @@ class IssueControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(issueWatcherService).removeWatcher("ISS00001", "remove@test.com");
+    }
+
+    // ─── Author visuals in the chat (#141) ───────────────────────────────────
+
+    private static final StaffAvatar ELEPHANT = StaffAvatar.builder()
+            .background(2).clothes("stripes").eyes("happy").hair("curls").top("flower").extra("none").trunk("up").flip(true).build();
+
+    private User staffAuthor(String id, boolean photoConsent, StaffAvatar avatar) {
+        return User.builder().id(id).name("Monitora " + id)
+                .staff(Staff.builder().userId(id).manual(true).photo("/uploads/" + id + ".jpg")
+                        .photoConsent(photoConsent).avatar(avatar).build())
+                .build();
+    }
+
+    /** An issue opened by a family, with one comment by the given author. */
+    private void stubIssueWithCommentBy(User author) {
+        LocalDateTime now = LocalDateTime.now();
+        User family = User.builder().id("FAM00001").name("Familia").build();
+        Issue issue = Issue.builder().id("ISS00001").title("Problema").description("Detalle")
+                .status(IssueStatus.OPEN).createdBy("FAM00001").createdByUser(family)
+                .createdAt(now).updatedAt(now).build();
+        IssueComment comment = IssueComment.builder()
+                .id(UUID.fromString("22222222-2222-2222-2222-222222222222"))
+                .issueId("ISS00001").userId(author.getId()).user(author).text("Respuesta").createdAt(now).build();
+        when(issueService.getIssueWithComments("ISS00001")).thenReturn(issue);
+        when(issueService.getIssueProductsByIssueId("ISS00001")).thenReturn(List.of());
+        when(issueService.getIssueComments("ISS00001")).thenReturn(List.of(comment));
+    }
+
+    @Test
+    @WithMockUser
+    void getIssue_WhenViewerCanReadUsers_ShouldShowTheInternalPhotoWithTheElephant() throws Exception {
+        stubIssueWithCommentBy(staffAuthor("STF00001", false, ELEPHANT));
+        when(permissionCheckService.hasPermission("user", "read")).thenReturn(true);
+
+        mockMvc.perform(get("/issues/ISS00001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.comments[0].userVisual.photo").value("/uploads/STF00001.jpg"))
+                .andExpect(jsonPath("$.comments[0].userVisual.avatar.clothes").value("stripes"));
+    }
+
+    @Test
+    @WithMockUser
+    void getIssue_WhenViewerCannotReadUsers_ShouldHideTheInternalPhotoButKeepTheElephant() throws Exception {
+        stubIssueWithCommentBy(staffAuthor("STF00001", false, ELEPHANT));
+        when(permissionCheckService.hasPermission("user", "read")).thenReturn(false);
+
+        mockMvc.perform(get("/issues/ISS00001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.comments[0].userVisual.photo").value(nullValue()))
+                .andExpect(jsonPath("$.comments[0].userVisual.avatar.clothes").value("stripes"));
+    }
+
+    @Test
+    @WithMockUser
+    void getIssue_WhenViewerCannotReadUsers_ShouldStillShowAPublicPhoto() throws Exception {
+        stubIssueWithCommentBy(staffAuthor("STF00001", true, null));
+        when(permissionCheckService.hasPermission("user", "read")).thenReturn(false);
+
+        mockMvc.perform(get("/issues/ISS00001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.comments[0].userVisual.photo").value("/uploads/STF00001.jpg"))
+                // No customised elephant: the default one is drawn from the user id
+                .andExpect(jsonPath("$.comments[0].userVisual.avatar").value(nullValue()));
+    }
+
+    @Test
+    @WithMockUser
+    void getIssue_OwnerWithoutUserRead_ShouldSeeTheirOwnInternalPhoto() throws Exception {
+        User author = staffAuthor("USR001", false, ELEPHANT);
+        stubIssueWithCommentBy(author);
+        when(authService.getCurrentUser(true)).thenReturn(author);
+        when(permissionCheckService.hasPermission("user", "read")).thenReturn(false);
+
+        mockMvc.perform(get("/issues/ISS00001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.comments[0].userVisual.photo").value("/uploads/USR001.jpg"));
+    }
+
+    @Test
+    @WithMockUser
+    void getIssue_FamilyWithoutTeamProfile_ShouldHaveNoVisual() throws Exception {
+        stubIssueWithCommentBy(User.builder().id("FAM00002").name("Otra familia").build());
+
+        mockMvc.perform(get("/issues/ISS00001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userName").value("Familia"))
+                .andExpect(jsonPath("$.userVisual").value(nullValue()))
+                .andExpect(jsonPath("$.comments[0].userVisual").value(nullValue()));
+    }
+
+    @Test
+    @WithMockUser
+    void getIssue_FormerStaffMember_ShouldFallBackToTheInitial() throws Exception {
+        User former = User.builder().id("STF00002").name("Antigua monitora")
+                .staff(Staff.builder().userId("STF00002").manual(false).photo("/uploads/old.jpg").photoConsent(true).build())
+                .build();
+        stubIssueWithCommentBy(former);
+
+        mockMvc.perform(get("/issues/ISS00001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.comments[0].userVisual").value(nullValue()));
     }
 }
