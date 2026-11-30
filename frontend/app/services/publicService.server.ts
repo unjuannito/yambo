@@ -131,3 +131,8 @@ export async function getPublicSubsidies(year?: number): Promise<Subsidy[]> {
 export async function getPublicSubsidy(id: string): Promise<Subsidy> {
     return fetchJson(`/public/subsidies/${encodeURIComponent(id)}`, true);
 }
+
+/** Clave de IndexNow para /indexnow-key.txt; el backend responde 404 si IndexNow no está activo. */
+export async function getIndexNowKey(): Promise<{ key: string }> {
+    return fetchJson("/public/indexnow/key", true);
+}
