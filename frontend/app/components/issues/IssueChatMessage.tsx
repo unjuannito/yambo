@@ -3,6 +3,8 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { ISSUE_STATUS_CONFIG } from "~/types/issueType";
 import { ChatContentRenderer } from "./ChatContentRenderer";
+import { StaffBubble } from "~/components/StaffPortrait";
+import type { StaffVisual } from "~/types/userType";
 
 interface IssueChatMessageProps {
     message: {
@@ -11,6 +13,8 @@ interface IssueChatMessageProps {
         createdAt: string;
         userId: string;
         userName: string;
+        /** Solo llega lo que quien consulta puede ver; sin datos (familias, mensajes antiguos) va la inicial. */
+        userVisual?: StaffVisual | null;
         status?: string;
         isDescription?: boolean;
     };
@@ -34,9 +38,15 @@ export const IssueChatMessage: React.FC<IssueChatMessageProps> = ({
         <div className={`flex flex-col ${isRight ? "items-end" : "items-start"} ${isGroupedWithPrevious ? "space-y-0.5" : "space-y-1"}`}>
             {!isGroupedWithPrevious && (
                 <div className={`flex items-center gap-1.5 px-0.5 ${isRight ? "flex-row-reverse" : ""}`}>
-                    <div className={`h-6 w-6 rounded-full text-[10px] font-black flex items-center justify-center text-white shadow-sm ring-2 ring-white ${isFromCreator ? "bg-blue-500" : "bg-yambo-green-500"}`}>
-                       {(message.userName || "U").charAt(0).toUpperCase()}
-                    </div>
+                    {/* Un solo avatar por bloque: los mensajes agrupados no repiten cabecera */}
+                    <StaffBubble
+                        seed={message.userId}
+                        name={message.userName}
+                        visual={message.userVisual}
+                        sizeClassName={message.userVisual ? "h-7 w-7" : "h-6 w-6"}
+                        sizes="28px"
+                        initialClassName={`text-white ${isFromCreator ? "bg-blue-500" : "bg-yambo-green-500"}`}
+                    />
                     <div className="flex flex-col">
                         <div className="flex items-center gap-1.5">
                             <span className="text-[11px] font-extrabold text-yambo-black/70">
