@@ -19,14 +19,14 @@ import java.sql.Statement;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Runs 109-email-template-import.xml in isolation against a bare H2
+ * Runs 115-email-template-import.xml in isolation against a bare H2
  * (PostgreSQL mode) database, directly via the Liquibase Java API (no
  * {@code @SpringBootTest} exists in this codebase to exercise the real
  * changelog end to end otherwise).
  * <p>
  * email_template is created here by hand with an explicitly double-quoted
  * lowercase "key" column — matching what real Postgres actually stores for
- * the pre-existing 107-email-templates.xml table (Postgres does not reserve
+ * the pre-existing 113-email-templates.xml table (Postgres does not reserve
  * "key", so Liquibase's unquoted {@code <column name="key">} there folds to
  * plain lowercase {@code key}). H2 is NOT a faithful stand-in for that one
  * column: H2 treats KEY as a reserved word and Liquibase's own DDL generator
@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * inserts the 15 bodies (with embedded quotes, {@code ${...}} Thymeleaf
  * variables, etc.) correctly, independent of that H2/Postgres divergence.
  */
-class Changelog109MigrationTest {
+class Changelog115MigrationTest {
 
     private Connection connection;
     private Database database;
@@ -64,7 +64,7 @@ class Changelog109MigrationTest {
     }
 
     private Liquibase newLiquibase() throws Exception {
-        return new Liquibase("db/changelog/changes/109-email-template-import.xml",
+        return new Liquibase("db/changelog/changes/115-email-template-import.xml",
                 new ClassLoaderResourceAccessor(), database);
     }
 
@@ -73,14 +73,14 @@ class Changelog109MigrationTest {
         newLiquibase().update(new Contexts(), new LabelExpression());
 
         try (Statement st = connection.createStatement()) {
-            // 109-01: nuevas columnas
+            // 115-01: nuevas columnas
             ResultSet cols = st.executeQuery(
                     "SELECT COUNT(*) FROM information_schema.columns WHERE table_name = 'EMAIL_TEMPLATE' "
                             + "AND column_name IN ('NAME', 'DESCRIPTION')");
             cols.next();
             assertEquals(2, cols.getInt(1), "name/description añadidas a email_template");
 
-            // 109-02/03: email_common_element con header/footer sembrados
+            // 115-02/03: email_common_element con header/footer sembrados
             ResultSet common = st.executeQuery("SELECT element_key, html FROM email_common_element ORDER BY element_key");
             int commonCount = 0;
             while (common.next()) {
@@ -90,7 +90,7 @@ class Changelog109MigrationTest {
             }
             assertEquals(2, commonCount, "header y footer sembrados");
 
-            // 109-04: las 15 plantillas importadas
+            // 115-04: las 15 plantillas importadas
             ResultSet count = st.executeQuery("SELECT COUNT(*) FROM email_template WHERE \"key\" IN ("
                     + "'invitation','order-pending-payment','order-confirmed','order-in-progress',"
                     + "'order-delivered','order-confirming-payment','order-cancelled','order-admin-updated',"
@@ -115,7 +115,7 @@ class Changelog109MigrationTest {
             assertTrue(quoteCheck.next());
             assertTrue(quoteCheck.getString("body").contains("Revisar mi pedido"));
 
-            // 109-05/06: permisos EMAIL_COMMON concedidos a ADMIN
+            // 115-05/06: permisos EMAIL_COMMON concedidos a ADMIN
             ResultSet perms = st.executeQuery(
                     "SELECT COUNT(*) FROM profile_permission pp JOIN permission p ON p.id = pp.permission_id "
                             + "WHERE p.resource = 'EMAIL_COMMON' AND pp.profile_id = 'ADMIN'");
@@ -130,7 +130,7 @@ class Changelog109MigrationTest {
         try (var update = connection.prepareStatement("UPDATE email_template SET body=? WHERE \"key\"='invitation'")) {
             update.setString(1, "<p>Mi invitación personalizada</p>"); update.executeUpdate();
         }
-        var upgrade = new Liquibase("db/changelog/changes/110-editable-email-layouts.xml", new ClassLoaderResourceAccessor(), database);
+        var upgrade = new Liquibase("db/changelog/changes/116-editable-email-layouts.xml", new ClassLoaderResourceAccessor(), database);
         upgrade.update(new Contexts(), new LabelExpression());
         upgrade.update(new Contexts(), new LabelExpression());
         try (var statement = connection.createStatement()) {

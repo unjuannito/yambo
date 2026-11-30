@@ -51,16 +51,16 @@ cd frontend
 node scripts/review-email-editor.mjs
 ```
 
-Necesita Playwright/Chromium, igual que las comprobaciones visuales del componente. Las muestras del catálogo se generan ejecutando `EditableEmailDocumentTest` en el backend (salida `backend/target/editable-email-previews/`) y copiando esa carpeta a `frontend/.email-editor-review/server-previews/`. El script usa la pantalla y el componente reales con API y permisos simulados; carga el HTML real de `109-import-data/order-confirmed.html`. No envía correos ni modifica datos del servidor. Guarda capturas e informe en `docs/screenshots/mailcanvas-review/`.
+Necesita Playwright/Chromium, igual que las comprobaciones visuales del componente. Las muestras del catálogo se generan ejecutando `EditableEmailDocumentTest` en el backend (salida `backend/target/editable-email-previews/`) y copiando esa carpeta a `frontend/.email-editor-review/server-previews/`. El script usa la pantalla y el componente reales con API y permisos simulados; carga el HTML real de `115-import-data/order-confirmed.html`. No envía correos ni modifica datos del servidor. Guarda capturas e informe en `docs/screenshots/mailcanvas-review/`.
 
 La vista local de los fragmentos usa la representación aproximada de mailcanvas 1.0.0; sus estilos y algunos detalles de muestra no son una copia exacta del render de Thymeleaf del servidor. El HTML de respaldo conserva la referencia original para el envío.
 
 
 ## Correos completos editables y base de datos
 
-Las plantillas iniciales de `backend/src/main/resources/db/changelog/changes/109-import-data/` incluyen ahora cabecera, contenido y pie. El marcador `data-yambo-email-document="v1"` indica al backend y al editor que no deben añadir otro envoltorio.
+Las plantillas iniciales de `backend/src/main/resources/db/changelog/changes/115-import-data/` incluyen ahora cabecera, contenido y pie. El marcador `data-yambo-email-document="v1"` indica al backend y al editor que no deben añadir otro envoltorio.
 
-La migración `110-editable-email-layouts.xml` actualiza las bases donde la 109 ya se ejecutó, sin sustituir el contenido personalizado ni los asuntos. Registra `automatic-header` y `automatic-footer`, independientes del `header`/`footer` de comunicados. Las propiedades del componente permiten editar título/color/fecha y organización/preferencias/año por instancia; su valor inicial sigue conectado a las variables del correo.
+La migración `116-editable-email-layouts.xml` actualiza las bases donde la 115 ya se ejecutó, sin sustituir el contenido personalizado ni los asuntos. Registra `automatic-header` y `automatic-footer`, independientes del `header`/`footer` de comunicados. Las propiedades del componente permiten editar título/color/fecha y organización/preferencias/año por instancia; su valor inicial sigue conectado a las variables del correo.
 
 Al restablecer una plantilla el editor carga de nuevo el documento inicial completo. El envío sigue saneando el HTML y conserva el fallback de las plantillas del classpath cuando Thymeleaf falla.
 

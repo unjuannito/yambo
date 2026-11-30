@@ -12,7 +12,7 @@
         GROUP or USERS; audience_ref holds the id for PROFILE/PROJECT/GROUP and
         audience_users holds a JSON array of user ids for USERS.
     -->
-    <changeSet id="108-01-create-email-campaign" author="yambo">
+    <changeSet id="114-01-create-email-campaign" author="yambo">
         <preConditions onFail="MARK_RAN">
             <not>
                 <tableExists tableName="email_campaign"/>
@@ -45,7 +45,7 @@
         Permissions: EMAIL_TEMPLATE (read/update) and CAMPAIGN
         (read/create/update/delete/send), granted to the admin profile.
     -->
-    <changeSet id="108-02-seed-campaign-permissions" author="yambo">
+    <changeSet id="114-02-seed-campaign-permissions" author="yambo">
         <preConditions onFail="MARK_RAN">
             <and>
                 <sqlCheck expectedResult="0">SELECT COUNT(*) FROM permission WHERE resource = 'EMAIL_TEMPLATE'</sqlCheck>
@@ -97,7 +97,7 @@
         </insert>
     </changeSet>
 
-    <changeSet id="108-03-add-campaign-permissions-to-admin" author="yambo">
+    <changeSet id="114-03-add-campaign-permissions-to-admin" author="yambo">
         <preConditions onFail="MARK_RAN">
             <and>
                 <sqlCheck expectedResult="1">SELECT COUNT(*) FROM profile WHERE id IN ('ADMIN', 'PROF0001') OR LOWER(name) IN ('admin', 'administrator')</sqlCheck>

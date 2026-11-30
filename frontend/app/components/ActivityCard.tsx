@@ -8,6 +8,7 @@ import {
     faMoon,
     faChevronDown,
     faArrowRight,
+    faCoins,
 } from "@fortawesome/free-solid-svg-icons";
 import { formatDateRange, stripMarkdown, getImageSrc } from "~/utils/activity-helpers";
 import { activityPath } from "~/utils/publicPaths";
@@ -36,6 +37,7 @@ export default function ActivityCard({ activity, expanded, onToggle, compact }: 
 
     const imageSrc = getImageSrc(activity);
     const detailUrl = activityPath(activity);
+    const subsidized = (activity.fundings?.length ?? 0) > 0;
 
     if (compact) {
         return (
@@ -117,6 +119,13 @@ export default function ActivityCard({ activity, expanded, onToggle, compact }: 
                         </p>
                     )}
 
+                    {subsidized && (
+                        <span className="mt-1 inline-flex w-fit items-center gap-1 text-[11px] font-semibold text-yambo-green-600 bg-yambo-green-50 px-2 py-0.5 rounded-full">
+                            <FontAwesomeIcon icon={faCoins} className="h-2.5 w-2.5" />
+                            {t("public.activitySubsidized")}
+                        </span>
+                    )}
+
                     {descriptionPreview && (
                         <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-gray-500">
                             {descriptionPreview}
@@ -145,19 +154,19 @@ export default function ActivityCard({ activity, expanded, onToggle, compact }: 
         <article className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-lg transition-all duration-300 hover-lift group flex flex-row">
             {/* Left: Image thumbnail */}
             {imageSrc ? (
-                <a href={detailUrl} className="shrink-0">
-                    <div className="w-36 sm:w-40 md:w-48 lg:w-48 aspect-[9/16] overflow-hidden bg-yambo-black">
-                        <ResponsiveImage
-                            src={imageSrc}
-                            alt={activity.name}
-                            className="w-full h-full object-contain"
-                            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                            maxWidth={1200}
-                        />
-                    </div>
+                // Fills the card's full height (9:16 at minimum) so a taller text column leaves no gap below the poster
+                <a href={detailUrl} className="relative w-36 sm:w-40 md:w-48 shrink-0 self-stretch overflow-hidden bg-yambo-black">
+                    <div className="aspect-[9/16]" aria-hidden="true" />
+                    <ResponsiveImage
+                        src={imageSrc}
+                        alt={activity.name}
+                        className="absolute inset-0 w-full h-full object-contain"
+                        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                        maxWidth={1200}
+                    />
                 </a>
             ) : (
-                <div className="w-28 sm:w-36 md:w-44 lg:w-52 shrink-0 bg-yambo-purple-100 flex items-center justify-center p-4">
+                <div className="w-36 sm:w-40 md:w-48 shrink-0 bg-yambo-purple-100 flex items-center justify-center p-4">
                     <span className="text-2xl font-bold text-yambo-purple-300 font-display text-center leading-tight">
                         {activity.name.charAt(0)}
                     </span>
@@ -222,15 +231,23 @@ export default function ActivityCard({ activity, expanded, onToggle, compact }: 
                     )}
                 </div>
 
-                {activity.project && (
-                    <div className="mb-1.5">
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-yambo-purple-600 bg-yambo-purple-50 px-2.5 py-1 rounded-full">
-                            <FontAwesomeIcon
-                                icon={faTag}
-                                className="w-3 h-3"
-                            />
-                            {activity.project.name}
-                        </span>
+                {(activity.project || subsidized) && (
+                    <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                        {activity.project && (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-yambo-purple-600 bg-yambo-purple-50 px-2.5 py-1 rounded-full">
+                                <FontAwesomeIcon
+                                    icon={faTag}
+                                    className="w-3 h-3"
+                                />
+                                {activity.project.name}
+                            </span>
+                        )}
+                        {subsidized && (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-yambo-green-600 bg-yambo-green-50 px-2.5 py-1 rounded-full">
+                                <FontAwesomeIcon icon={faCoins} className="w-3 h-3" />
+                                {t("public.activitySubsidized")}
+                            </span>
+                        )}
                     </div>
                 )}
 
@@ -255,9 +272,10 @@ export default function ActivityCard({ activity, expanded, onToggle, compact }: 
                 )}
 
                 {/* Spacer + Footer */}
-                <div className="mt-auto flex items-center gap-2 pt-2">
+                {/* Wraps in narrow cards so the manager name and the buttons never overlap or overflow */}
+                <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
                     {activity.manager ? (
-                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <div className="flex min-w-[8rem] flex-1 items-center gap-2">
                             {activity.manager.photo ? (
                                 <ResponsiveImage
                                     src={activity.manager.photo}
@@ -282,10 +300,10 @@ export default function ActivityCard({ activity, expanded, onToggle, compact }: 
                             </span>
                         </div>
                     ) : (
-                        <div />
+                        <div className="flex-1" />
                     )}
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2">
                         {activity.description && (
                             <span
                                 onClick={onToggle}

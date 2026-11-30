@@ -12,7 +12,7 @@ describe("email editor data adapter", () => {
     expect(library.components?.[0].properties[0].type).toBe("number");
   });
   it("keeps the complete-document marker and editable sections through a real library round trip", () => {
-    const source = readFileSync("../backend/src/main/resources/db/changelog/changes/109-import-data/invitation.html", "utf8");
+    const source = readFileSync("../backend/src/main/resources/db/changelog/changes/115-import-data/invitation.html", "utf8");
     const result = emailBlocksToHtml(parseEmailHtmlToBlocks(prepareEditorHtml(source)));
     expect(result).toContain('data-yambo-email-document="v1"');
     expect(result.match(/data-ee-component="automatic-header"/g)).toHaveLength(1);

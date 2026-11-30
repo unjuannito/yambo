@@ -24,7 +24,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class EmailCommonElementService {
 
-    /** Claves de los dos elementos sembrados (109-03): no se pueden borrar ni renombrar. */
+    /** Claves de los dos elementos sembrados (115-03): no se pueden borrar ni renombrar. */
     private static final Set<String> BUILT_IN_KEYS = Set.of("header", "footer");
 
     private final EmailCommonElementRepository repository;

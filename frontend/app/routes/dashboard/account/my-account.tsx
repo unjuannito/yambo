@@ -12,7 +12,7 @@ import ButtonComponent from "~/components/common/forms/ButtonComponent";
 import CheckboxComponent from "~/components/common/forms/CheckboxComponent";
 import { ConfirmDialog } from "~/components/common/ConfirmDialog";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faUser, faUsers, faLock, faTrash, faCircleExclamation, faBell } from "@fortawesome/free-solid-svg-icons";
+import { faArrowRight, faUser, faUsers, faLock, faTrash, faCircleExclamation, faBell } from "@fortawesome/free-solid-svg-icons";
 import { isStaff } from "~/utils/roleHelpers";
 import ElephantAvatar from "~/components/ElephantAvatar";
 import { StaffPhotoField } from "~/components/StaffPhotoField";
@@ -328,8 +328,9 @@ export default function MyAccount() {
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-gray-700">{t('myAccount.avatarTitle')}</p>
                   <p className="text-xs text-gray-400 mt-0.5">{t('myAccount.avatarDesc')}</p>
-                  <Link to="/mi-espacio/cuenta/elefante" className="inline-block mt-1.5 text-sm font-semibold text-yambo-green-600 hover:underline">
-                    {t('myAccount.avatarCustomize')} →
+                  <Link to="/mi-espacio/cuenta/elefante" className="inline-flex items-center gap-1.5 mt-1.5 text-sm font-semibold text-yambo-green-600 hover:underline">
+                    {t('myAccount.avatarCustomize')}
+                    <FontAwesomeIcon icon={faArrowRight} className="w-3 h-3" />
                   </Link>
                 </div>
               </div>

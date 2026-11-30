@@ -41,7 +41,7 @@ public final class EditableEmailDocument {
         if (!key.matches("[a-z0-9-]+")) {
             throw new IllegalArgumentException("Unknown template key");
         }
-        return readResource("/db/changelog/changes/109-import-data/" + key + ".html", "email template " + key);
+        return readResource("/db/changelog/changes/115-import-data/" + key + ".html", "email template " + key);
     }
 
     private static String readResource(String path, String description) {

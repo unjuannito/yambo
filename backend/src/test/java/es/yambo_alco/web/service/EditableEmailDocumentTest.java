@@ -35,7 +35,7 @@ class EditableEmailDocumentTest {
             var engine = new ThymeleafEmailEngine(executor);
             for (var def : EmailTemplateCatalog.all()) {
                 String body;
-                try (var input = getClass().getResourceAsStream("/db/changelog/changes/109-import-data/" + def.key() + ".html")) {
+                try (var input = getClass().getResourceAsStream("/db/changelog/changes/115-import-data/" + def.key() + ".html")) {
                     assertNotNull(input, def.key()); body = new String(input.readAllBytes(), StandardCharsets.UTF_8);
                 }
                 assertTrue(EditableEmailDocument.ownsLayout(body), def.key());

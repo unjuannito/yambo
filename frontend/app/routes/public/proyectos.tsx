@@ -9,7 +9,7 @@ import { buildMeta } from "~/utils/seo";
 import { projectsCard, shareImagePaths } from "~/utils/shareCards";
 import type { Route } from "./+types/proyectos";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faFolder } from "@fortawesome/free-solid-svg-icons";
+import { faArrowRight, faFolder } from "@fortawesome/free-solid-svg-icons";
 import { projectPath } from "~/utils/publicPaths";
 import { ResponsiveImage } from "~/components/common/ResponsiveImage";
 
@@ -112,6 +112,7 @@ export default function Proyectos() {
                     )}
                     <span className="inline-flex items-center gap-1 text-sm font-semibold transition-colors [color:var(--pc-text)] group-hover:[color:var(--pc-text-hover)]">
                       {t('public.projectsView')}
+                      <FontAwesomeIcon icon={faArrowRight} className="w-3 h-3" />
                     </span>
                   </div>
                 </div>

@@ -17,6 +17,8 @@ import { useWebSocket } from "./hooks/useWebSocket";
 import { useBatchProgress } from "./hooks/useBatchProgress";
 import "./i18n/config";
 import { useTranslation } from "react-i18next";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faArrowRight } from "@fortawesome/free-solid-svg-icons";
 
 import type { Route } from "./+types/root";
 import "./app.css";
@@ -170,6 +172,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
                             className="mt-4 inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-yambo-green-500 to-yambo-green-600 text-white rounded-full font-semibold hover:shadow-lg transition-all hover-pop"
                         >
                             {t('errors.goHome')}
+                            <FontAwesomeIcon icon={faArrowRight} className="w-3.5 h-3.5" />
                         </a>
                     </main>
                 )}
@@ -270,6 +273,7 @@ function CatchTheLogoGame() {
                             className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-yambo-green-500 to-yambo-purple-500 text-white rounded-full font-semibold hover:shadow-lg transition-all hover-pop"
                         >
                             {t('errors.goHome')}
+                            <FontAwesomeIcon icon={faArrowRight} className="w-3.5 h-3.5" />
                         </a>
                     </div>
                 </div>

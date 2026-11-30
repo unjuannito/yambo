@@ -43,6 +43,12 @@ const LINKS_MAP: Link[] = [
         need: { obj: "settings", action: "update" },
     },
     {
+        name: "subsidies",
+        href: "/mi-espacio/admin/subvenciones",
+        label: "Subvenciones",
+        need: { obj: "settings", action: "read" },
+    },
+    {
         name: "users",
         href: "/mi-espacio/admin/usuarios",
         label: "Usuarios",

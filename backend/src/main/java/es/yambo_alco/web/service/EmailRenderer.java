@@ -71,13 +71,13 @@ public class EmailRenderer {
     private static final DateTimeFormatter DATE =
             DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", new Locale("es"));
 
-    /** HTML por defecto de la cabecera de comunicados (issue #123, Part 2); igual al seed 109-03. */
+    /** HTML por defecto de la cabecera de comunicados (issue #123, Part 2); igual al seed 115-03. */
     public static final String DEFAULT_HEADER_HTML =
             "<div style=\"background-color:#2c3e50;padding:16px 30px;\">"
             + "<span style=\"color:#ffffff;font-size:18px;font-weight:bold;font-family:Arial,sans-serif;\">"
             + "{{organizacion}}</span></div>";
 
-    /** HTML por defecto del pie de comunicados (issue #123, Part 2); igual al seed 109-03. */
+    /** HTML por defecto del pie de comunicados (issue #123, Part 2); igual al seed 115-03. */
     public static final String DEFAULT_FOOTER_HTML =
             "<div style=\"padding:16px 30px;border-top:1px solid #eaeaea;\">"
             + "<p style=\"margin:0 0 6px 0;color:#999999;font-size:12px;font-family:Arial,sans-serif;\">"

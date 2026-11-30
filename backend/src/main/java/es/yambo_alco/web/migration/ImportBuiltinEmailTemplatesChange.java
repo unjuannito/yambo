@@ -19,7 +19,7 @@ import java.util.Map;
 
 /**
  * Importa los 15 correos automáticos built-in como filas de {@code email_template}
- * (109-04, issue #123, Part 2).
+ * (115-04, issue #123, Part 2).
  * <p>
  * Un {@code CustomTaskChange} en vez de {@code <sqlFile>}: el cuerpo de cada
  * correo contiene {@code ${variable}} (sintaxis Thymeleaf) y Liquibase sustituye
@@ -131,7 +131,7 @@ public class ImportBuiltinEmailTemplatesChange implements CustomTaskChange {
     }
 
     private String readContent(String key) throws CustomChangeException {
-        String path = "db/changelog/changes/109-import-data/" + key + ".html";
+        String path = "db/changelog/changes/115-import-data/" + key + ".html";
         try (InputStream in = resourceAccessor.openStream(null, path)) {
             if (in == null) {
                 throw new CustomChangeException("No se encontró el recurso: " + path);

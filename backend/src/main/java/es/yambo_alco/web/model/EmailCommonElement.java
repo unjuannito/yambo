@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 /**
  * Elemento común editable del envoltorio de comunicados (issue #123, Part 2).
  * <p>
- * {@code header}/{@code footer} se siembran con un valor por defecto (109-03)
+ * {@code header}/{@code footer} se siembran con un valor por defecto (115-03)
  * y los usa {@code EmailRenderer.envelope()} — los 15 correos automáticos
  * built-in no pasan por aquí, tienen su propia cabecera por tipo de correo
  * (ver {@code emails/layout/base-email}). El admin puede además crear sus

@@ -48,7 +48,7 @@ public class AsyncConfig {
         executor.setThreadNamePrefix("tpl-render-");
         // Si la cola se llena bajo carga, renderiza en el hilo llamante en vez de
         // lanzar TaskRejectedException: todo correo automático pasa por aquí ahora
-        // (import 109-04), así que el rechazo no puede tirar un envío entero.
+        // (import 115-04), así que el rechazo no puede tirar un envío entero.
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
         executor.initialize();
         return executor;
