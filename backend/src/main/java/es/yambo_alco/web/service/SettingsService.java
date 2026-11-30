@@ -485,6 +485,35 @@ public class SettingsService {
         }
     }
 
+    // ── IndexNow (avisos a Bing y otros buscadores) ──
+
+    public boolean isIndexNowEnabled() {
+        return "true".equalsIgnoreCase(getSettingValue("indexnow.enabled", "false"));
+    }
+
+    public void setIndexNowEnabled(boolean enabled) {
+        String value = String.valueOf(enabled);
+        Optional<Settings> existing = findSettingByKey("indexnow.enabled");
+        if (existing.isPresent()) {
+            updateSetting("indexnow.enabled", value, null, null);
+        } else {
+            createSetting("indexnow.enabled", value, "Avisar a los buscadores (IndexNow) de las páginas públicas que cambian", "indexnow");
+        }
+    }
+
+    public String getIndexNowKey() {
+        return getSettingValue("indexnow.key", "");
+    }
+
+    public void setIndexNowKey(@NonNull String key) {
+        Optional<Settings> existing = findSettingByKey("indexnow.key");
+        if (existing.isPresent()) {
+            updateSetting("indexnow.key", key, null, null);
+        } else {
+            createSetting("indexnow.key", key, "Clave de IndexNow, publicada en /indexnow-key.txt", "indexnow");
+        }
+    }
+
     // ── OAuth / Login Settings ──
 
     public boolean isOAuthProviderEnabled(@NonNull String provider) {

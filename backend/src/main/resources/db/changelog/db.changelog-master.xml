@@ -126,4 +126,5 @@
     <include file="db/changelog/changes/115-email-template-import.xml"/>
     <include file="db/changelog/changes/116-editable-email-layouts.xml"/>
     <include file="db/changelog/changes/117-admin-all-permissions.xml"/>
+    <include file="db/changelog/changes/118-indexnow-settings.xml"/>
 </databaseChangeLog>

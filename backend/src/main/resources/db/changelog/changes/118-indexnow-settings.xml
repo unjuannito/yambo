@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="118-indexnow-settings" author="cabrasky">
+        <comment>Ajustes de IndexNow (issue #139): avisos a Bing y otros buscadores de las páginas públicas que cambian</comment>
+
+        <insert tableName="settings">
+            <column name="id" value="IDXNOW01"/>
+            <column name="key" value="indexnow.enabled"/>
+            <column name="value" value="false"/>
+            <column name="description" value="Avisar a los buscadores (IndexNow) de las páginas públicas que cambian"/>
+            <column name="category" value="indexnow"/>
+        </insert>
+
+        <insert tableName="settings">
+            <column name="id" value="IDXNOW02"/>
+            <column name="key" value="indexnow.key"/>
+            <column name="value" value=""/>
+            <column name="description" value="Clave de IndexNow, publicada en /indexnow-key.txt"/>
+            <column name="category" value="indexnow"/>
+        </insert>
+
+    </changeSet>
+
+</databaseChangeLog>

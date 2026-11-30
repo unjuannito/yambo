@@ -901,4 +901,56 @@ class SettingsControllerTest {
         verify(settingsService, never()).setOAuthProviderClientId(anyString(), anyString());
         verify(settingsService, never()).setOAuthProviderClientSecret(anyString(), anyString());
     }
+
+    // ── IndexNow ──
+
+    @Test
+    @WithMockUser
+    void getIndexNowConfig_ShouldReturnSettingsAndDomain() throws Exception {
+        when(settingsService.isIndexNowEnabled()).thenReturn(true);
+        when(settingsService.getIndexNowKey()).thenReturn("abcdef12345678");
+        when(settingsService.getDomain()).thenReturn("https://yambo.cabrasky.net");
+
+        mockMvc.perform(get("/admin/settings/indexnow"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.key").value("abcdef12345678"))
+                .andExpect(jsonPath("$.siteUrl").value("https://yambo.cabrasky.net"));
+    }
+
+    @Test
+    @WithMockUser
+    void updateIndexNowConfig_WithKeyAndEnabled_ShouldSaveBoth() throws Exception {
+        mockMvc.perform(put("/admin/settings/indexnow")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"enabled\": true, \"key\": \"abcdef12345678\"}"))
+                .andExpect(status().isOk());
+
+        verify(settingsService).setIndexNowKey("abcdef12345678");
+        verify(settingsService).setIndexNowEnabled(true);
+    }
+
+    @Test
+    @WithMockUser
+    void updateIndexNowConfig_WithInvalidKey_ShouldReturnBadRequest() throws Exception {
+        mockMvc.perform(put("/admin/settings/indexnow")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"key\": \"corta\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(settingsService, never()).setIndexNowKey(anyString());
+    }
+
+    @Test
+    @WithMockUser
+    void updateIndexNowConfig_EnablingWithoutKey_ShouldReturnBadRequest() throws Exception {
+        when(settingsService.getIndexNowKey()).thenReturn("");
+
+        mockMvc.perform(put("/admin/settings/indexnow")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"enabled\": true}"))
+                .andExpect(status().isBadRequest());
+
+        verify(settingsService, never()).setIndexNowEnabled(anyBoolean());
+    }
 }

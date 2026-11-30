@@ -1,12 +1,14 @@
 package es.yambo_alco.web.controller;
 
 import es.yambo_alco.web.config.MailConfig;
+import es.yambo_alco.web.exception.BadRequestException;
 import es.yambo_alco.web.model.Settings;
 import es.yambo_alco.web.service.SettingsService;
 import es.yambo_alco.web.service.oauth.OAuthProviderRegistry;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -271,6 +273,35 @@ public class SettingsController {
         return ResponseEntity.ok("Ollama configuration updated successfully");
     }
 
+    // ── IndexNow Settings ──
+
+    @GetMapping("/indexnow")
+    @PreAuthorize("@permissionCheck.hasPermission('settings', 'read')")
+    public ResponseEntity<IndexNowConfigResponse> getIndexNowConfig() {
+        IndexNowConfigResponse config = new IndexNowConfigResponse();
+        config.setEnabled(settingsService.isIndexNowEnabled());
+        config.setKey(settingsService.getIndexNowKey());
+        config.setSiteUrl(settingsService.getDomain());
+        return ResponseEntity.ok(config);
+    }
+
+    @PutMapping("/indexnow")
+    @PreAuthorize("@permissionCheck.hasPermission('settings', 'update')")
+    public ResponseEntity<String> updateIndexNowConfig(@Valid @RequestBody IndexNowConfigRequest request) {
+        String key = request.getKey() != null ? request.getKey() : settingsService.getIndexNowKey();
+        boolean enabled = request.getEnabled() != null ? request.getEnabled() : settingsService.isIndexNowEnabled();
+        if (enabled && key.isEmpty()) {
+            throw new BadRequestException("Para activar IndexNow hace falta una clave");
+        }
+        if (request.getKey() != null) {
+            settingsService.setIndexNowKey(key);
+        }
+        if (request.getEnabled() != null) {
+            settingsService.setIndexNowEnabled(request.getEnabled());
+        }
+        return ResponseEntity.ok("IndexNow configuration updated successfully");
+    }
+
     @Data
     public static class SettingsResponse {
         private String id;
@@ -383,6 +414,22 @@ public class SettingsController {
     public static class OllamaConfigResponse {
         private String apiUrl;
         private String model;
+    }
+
+    @Data
+    public static class IndexNowConfigRequest {
+        private Boolean enabled;
+        /** Lo que admite IndexNow: de 8 a 128 letras, números o guiones. Vacía la borra. */
+        @Pattern(regexp = "^([a-zA-Z0-9-]{8,128})?$", message = "La clave debe tener de 8 a 128 letras, números o guiones")
+        private String key;
+    }
+
+    @Data
+    public static class IndexNowConfigResponse {
+        private boolean enabled;
+        private String key;
+        /** Dominio de la web (app.domain): las URLs que se avisan y el fichero de la clave cuelgan de él. */
+        private String siteUrl;
     }
 
     // ── OAuth Settings ──
