@@ -20,7 +20,7 @@ images:
     newTag: "branch-develop-55218d4"
   - name: yambo-web-backend
     newName: registry.cabrasky.net/yambo-web-backend
-    newTag: "branch-develop-55218d4"
+    newTag: "branch-develop-6f9eac8"
 
 # ── DOMINIO ──────────────────────────────────────────────────────────────
 # Único sitio donde se escribe el dominio de este entorno. Para cambiarlo basta
