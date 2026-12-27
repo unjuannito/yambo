@@ -10,6 +10,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.mock.web.MockMultipartFile;
 
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -171,5 +174,86 @@ public class UploadedFileServiceTest {
         assertThatThrownBy(() -> uploadedFileService.delete("FL999999"))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage("File not found");
+    }
+
+    @Test
+    public void duplicateByUrl_ShouldCopyFileAndCreateRecordOwnedByCurrentUser() {
+        UploadedFile original = UploadedFile.builder()
+                .id("FL000001").originalName("shirt.png").storedName("shirt_aaaaaaaa.png")
+                .contentType("image/png").size(10L).url("/uploads/shirt_aaaaaaaa.png").build();
+        when(uploadedFileRepository.findByStoredName("shirt_aaaaaaaa.png")).thenReturn(Optional.of(original));
+        when(fileStorageService.copy("shirt_aaaaaaaa.png")).thenReturn("shirt_bbbbbbbb.png");
+
+        String url = uploadedFileService.duplicateByUrl("/uploads/shirt_aaaaaaaa.png");
+
+        assertThat(url).isEqualTo("/uploads/shirt_bbbbbbbb.png");
+        org.mockito.ArgumentCaptor<UploadedFile> captor = org.mockito.ArgumentCaptor.forClass(UploadedFile.class);
+        verify(uploadedFileRepository).save(captor.capture());
+        assertThat(captor.getValue().getStoredName()).isEqualTo("shirt_bbbbbbbb.png");
+        assertThat(captor.getValue().getOriginalName()).isEqualTo("shirt.png");
+        assertThat(captor.getValue().getContentType()).isEqualTo("image/png");
+        assertThat(captor.getValue().getUploadedBy()).isEqualTo(testUser);
+    }
+
+    @Test
+    public void duplicateByUrl_WithExternalOrUnknownUrl_ShouldReturnItUnchanged() {
+        when(uploadedFileRepository.findByStoredName("ghost.png")).thenReturn(Optional.empty());
+
+        assertThat(uploadedFileService.duplicateByUrl("https://ext/x.png")).isEqualTo("https://ext/x.png");
+        assertThat(uploadedFileService.duplicateByUrl("/uploads/ghost.png")).isEqualTo("/uploads/ghost.png");
+        assertThat(uploadedFileService.duplicateByUrl(null)).isNull();
+        verify(fileStorageService, never()).copy(any());
+        verify(uploadedFileRepository, never()).save(any());
+    }
+
+    @Test
+    public void duplicateByUrl_WhenTransactionRollsBack_ShouldDeleteCopiedFile() {
+        UploadedFile original = UploadedFile.builder()
+                .originalName("a.png").storedName("a_aaaaaaaa.png").contentType("image/png").size(1L).build();
+        when(uploadedFileRepository.findByStoredName("a_aaaaaaaa.png")).thenReturn(Optional.of(original));
+        when(fileStorageService.copy("a_aaaaaaaa.png")).thenReturn("a_bbbbbbbb.png");
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            uploadedFileService.duplicateByUrl("/uploads/a_aaaaaaaa.png");
+            for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
+                sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
+            }
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+
+        verify(fileStorageService).delete("a_bbbbbbbb.png");
+    }
+
+    @Test
+    public void duplicateByUrl_WhenTransactionCommits_ShouldKeepCopiedFile() {
+        UploadedFile original = UploadedFile.builder()
+                .originalName("a.png").storedName("a_aaaaaaaa.png").contentType("image/png").size(1L).build();
+        when(uploadedFileRepository.findByStoredName("a_aaaaaaaa.png")).thenReturn(Optional.of(original));
+        when(fileStorageService.copy("a_aaaaaaaa.png")).thenReturn("a_bbbbbbbb.png");
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            uploadedFileService.duplicateByUrl("/uploads/a_aaaaaaaa.png");
+            for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
+                sync.afterCompletion(TransactionSynchronization.STATUS_COMMITTED);
+            }
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+
+        verify(fileStorageService, never()).delete(any());
+    }
+
+    @Test
+    public void duplicateByUrl_WhenFileMissingOnDisk_ShouldKeepOriginalUrl() {
+        UploadedFile original = UploadedFile.builder()
+                .originalName("a.png").storedName("a_aaaaaaaa.png").contentType("image/png").size(1L).build();
+        when(uploadedFileRepository.findByStoredName("a_aaaaaaaa.png")).thenReturn(Optional.of(original));
+        when(fileStorageService.copy("a_aaaaaaaa.png")).thenThrow(new ResourceNotFoundException("File not found"));
+
+        assertThat(uploadedFileService.duplicateByUrl("/uploads/a_aaaaaaaa.png")).isEqualTo("/uploads/a_aaaaaaaa.png");
+        verify(uploadedFileRepository, never()).save(any());
     }
 }

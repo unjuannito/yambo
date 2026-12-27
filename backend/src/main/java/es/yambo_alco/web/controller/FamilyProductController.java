@@ -3,6 +3,7 @@ package es.yambo_alco.web.controller;
 import es.yambo_alco.web.model.FamilyProduct;
 import es.yambo_alco.web.model.FamilyProductRoleAccess;
 import es.yambo_alco.web.model.FamilyProductWatcher;
+import es.yambo_alco.web.model.Product;
 import es.yambo_alco.web.model.enums.FamilyProductStatus;
 import es.yambo_alco.web.service.AuthService;
 import es.yambo_alco.web.service.BatchEmailService;
@@ -100,6 +101,32 @@ public class FamilyProductController {
         return ResponseEntity.ok(new FamilyProductResponse(familyProduct));
     }
 
+    @PostMapping("/{id}/clone")
+    @PreAuthorize("@permissionCheck.hasPermission('family_product', 'update')")
+    public ResponseEntity<FamilyProductResponse> cloneFamilyProduct(
+            @PathVariable String id,
+            @Valid @RequestBody CloneFamilyProductRequest request) {
+        FamilyProduct copy = familyProductService.cloneFamilyProduct(
+                id,
+                request.getName(),
+                request.getStartTms(),
+                request.getEndTms(),
+                request.getProjectIds(),
+                request.getRoleAccess(),
+                request.getProductIds(),
+                request.isCopyWatchers()
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(new FamilyProductResponse(copy));
+    }
+
+    @GetMapping("/{id}/products")
+    @PreAuthorize("@permissionCheck.hasPermission('family_product', 'update')")
+    public ResponseEntity<List<CollectionProductSummary>> listCollectionProducts(@PathVariable String id) {
+        return ResponseEntity.ok(familyProductService.listProductsOfFamily(id).stream()
+                .map(CollectionProductSummary::new)
+                .toList());
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("@permissionCheck.hasPermission('family_product', 'delete')")
     public ResponseEntity<Void> deleteFamilyProduct(@PathVariable String id) {
@@ -164,6 +191,46 @@ public class FamilyProductController {
         private LocalDateTime endTms;
         private Set<String> projectIds;
         private Set<FamilyProductRoleAccess> roleAccess;
+    }
+
+    @Data
+    public static class CloneFamilyProductRequest {
+        @NotBlank(message = "Name is required")
+        private String name;
+
+        @NotNull(message = "Start date is required")
+        private LocalDateTime startTms;
+
+        @NotNull(message = "End date is required")
+        private LocalDateTime endTms;
+
+        /** null = los de la colección original. */
+        private Set<String> projectIds;
+
+        /** null = el de la colección original. */
+        private Set<FamilyProductRoleAccess> roleAccess;
+
+        /** Artículos de la original que se copian. */
+        private Set<String> productIds;
+
+        private boolean copyWatchers;
+    }
+
+    @Data
+    public static class CollectionProductSummary {
+        private String id;
+        private String name;
+        private java.math.BigDecimal basePrice;
+        private boolean active;
+        private int imageCount;
+
+        public CollectionProductSummary(Product product) {
+            this.id = product.getId();
+            this.name = product.getName();
+            this.basePrice = product.getBasePrice();
+            this.active = product.isActive();
+            this.imageCount = product.getImages() != null ? product.getImages().size() : 0;
+        }
     }
 
     @Data

@@ -6,7 +6,9 @@ public enum FamilyProductStatus {
     PENDING_FABRICATION(2),
     TO_BE_DELIVERED(3),
     DELIVERED(4),
-    CANCELED(5);
+    CANCELED(5),
+    /** Borrador: no visible ni pedible por socios hasta que se abre (DRAFT -> OPEN). */
+    DRAFT(6);
 
     private final int value;
 

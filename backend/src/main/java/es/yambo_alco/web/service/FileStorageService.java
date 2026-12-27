@@ -86,6 +86,25 @@ public class FileStorageService {
     }
 
     /**
+     * Duplicate an already stored file under a new unique stored name
+     * (same base name, new salt). Returns the new stored name.
+     */
+    public String copy(String storedName) {
+        Path source = getFilePath(storedName);
+        String fileName = source.getFileName().toString();
+        String extension = getExtension(fileName);
+        String base = getBaseName(fileName).replaceAll("_[a-z0-9]{" + SALT_LENGTH + "}$", "");
+        String newName = generateUniqueStoredName(sanitize(base), extension);
+        try {
+            Files.copy(source, uploadPath.resolve(newName));
+            log.info("Copied file: {} -> {}", storedName, newName);
+            return newName;
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to copy file: " + storedName, e);
+        }
+    }
+
+    /**
      * Delete a file from disk by its stored name.
      */
     public void delete(String storedName) {

@@ -601,6 +601,11 @@ public class OrderService {
 
         FamilyProduct family = product.getFamilyProduct();
 
+        if (family.getStatus() == es.yambo_alco.web.model.enums.FamilyProductStatus.DRAFT) {
+            throw new BadRequestException(
+                    String.format("Product '%s' is not yet available", product.getName()));
+        }
+
         if (now.isBefore(family.getStartTms())) {
             throw new BadRequestException(
                     String.format("Product '%s' is not yet available. Available from: %s",

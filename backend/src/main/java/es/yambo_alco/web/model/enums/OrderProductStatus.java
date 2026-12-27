@@ -37,7 +37,8 @@ public enum OrderProductStatus {
      */
     public static OrderProductStatus fromFamilyProductStatus(FamilyProductStatus familyStatus) {
         return switch (familyStatus) {
-            case OPEN -> OPEN;
+            // A draft collection cannot be ordered yet; if it ever is, its products start as OPEN.
+            case OPEN, DRAFT -> OPEN;
             case ORDER_CLOSED -> ORDER_CLOSED;
             case PENDING_FABRICATION -> PENDING_FABRICATION;
             case TO_BE_DELIVERED -> TO_BE_DELIVERED;
