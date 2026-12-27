@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useMemo, useState, useCallback, useEffect, useRef } from "react";
+import { useMemo, useState, useCallback, useEffect, useRef, Fragment } from "react";
 import { DataTable } from "./DataTable";
 import type { TableColumn } from "./DataTable";
 import { FiltersSection } from "./FiltersSection";
@@ -54,6 +54,8 @@ export interface DisplayConfig<T> {
   onRowClick?: (item: T) => void;
   /** Renders a card for each item on mobile (<768px). Table is shown on desktop. */
   renderMobileCard?: (item: T) => React.ReactNode;
+  /** Grid: devuelve una cabecera de sección a pantalla completa antes de `item` (o null). */
+  renderGroupHeader?: (item: T, previous: T | null) => React.ReactNode;
 }
 
 export interface FeaturesConfig {
@@ -76,6 +78,8 @@ export interface FilterableTableProps<T> {
   renderAboveContent?: (info: ContentInfo<T>) => React.ReactNode;
   renderEmptyState?: (clearFilters: () => void) => React.ReactNode;
   filterFn?: (item: T, filters: FilterValues) => boolean;
+  /** Ejecuta `filterFn` aunque no haya filtros activos (p. ej. para ocultar elementos por defecto). */
+  alwaysApplyFilterFn?: boolean;
   /** Right-aligned actions shown next to the filter toggle (e.g. "Exportar"). */
   toolbarActions?: React.ReactNode;
 }
@@ -101,6 +105,7 @@ export function FilterableTable<T>({
   renderAboveContent,
   renderEmptyState,
   filterFn,
+  alwaysApplyFilterFn = false,
   toolbarActions,
 }: FilterableTableProps<T>) {
   const { t } = useTranslation();
@@ -112,6 +117,7 @@ export function FilterableTable<T>({
     gridClassName = "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4",
     onRowClick,
     renderMobileCard,
+    renderGroupHeader,
   } = display;
 
   const {
@@ -318,7 +324,7 @@ export function FilterableTable<T>({
           v !== null &&
           !(Array.isArray(v) && v.length === 0)
       );
-      if (hasActiveValues) {
+      if (hasActiveValues || alwaysApplyFilterFn) {
         result = result.filter((item) => filterFn(item, activeFilterValues));
       }
       return result;
@@ -354,7 +360,7 @@ export function FilterableTable<T>({
     }
 
     return result;
-  }, [data, clientFilters, columns, enableFilters, isServerSide, filterFn]);
+  }, [data, clientFilters, columns, enableFilters, isServerSide, filterFn, alwaysApplyFilterFn]);
 
   const paginatedData = useMemo(() => {
     if (isServerSide) return data;
@@ -453,18 +459,23 @@ export function FilterableTable<T>({
       return (
         <>
           <div className={gridClassName}>
-            {paginatedData.map((item) => (
-              <div
-                key={String(item[keyField])}
-                onClick={() => onRowClick?.(item)}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowClick?.(item); } }}
-                role="button"
-                tabIndex={0}
-                className={onRowClick ? "cursor-pointer" : ""}
-              >
-                {renderGridItem(item)}
-              </div>
-            ))}
+            {paginatedData.map((item, index) => {
+              const header = renderGroupHeader?.(item, index > 0 ? paginatedData[index - 1] : null);
+              return (
+                <Fragment key={String(item[keyField])}>
+                  {header && <div className="col-span-full">{header}</div>}
+                  <div
+                    onClick={() => onRowClick?.(item)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowClick?.(item); } }}
+                    role="button"
+                    tabIndex={0}
+                    className={onRowClick ? "cursor-pointer" : ""}
+                  >
+                    {renderGridItem(item)}
+                  </div>
+                </Fragment>
+              );
+            })}
           </div>
           {enablePagination && (
             <div className={responsivePagination ? "hidden md:block" : ""}>

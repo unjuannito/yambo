@@ -48,6 +48,7 @@ interface ListPageShellProps<T> {
   features?: FeaturesConfig;
   display?: DisplayConfig<T>;
   filterFn?: (item: T, filters: FilterValues) => boolean;
+  alwaysApplyFilterFn?: boolean;
   extraFilters?: FilterField[];
   renderAboveContent?: (info: ContentInfo<T>) => React.ReactNode;
   renderEmptyState?: (clearFilters: () => void) => React.ReactNode;
@@ -67,6 +68,7 @@ export default function ListPageShell<T>({
   features,
   display,
   filterFn,
+  alwaysApplyFilterFn,
   extraFilters,
   renderAboveContent,
   renderEmptyState,
@@ -106,6 +108,7 @@ export default function ListPageShell<T>({
         features={features}
         display={display}
         filterFn={filterFn}
+        alwaysApplyFilterFn={alwaysApplyFilterFn}
         extraFilters={extraFilters}
         renderAboveContent={renderAboveContent}
         renderEmptyState={renderEmptyState}

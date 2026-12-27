@@ -15,6 +15,8 @@ import ImageCarousel from "~/components/common/ImageCarousel";
 import ButtonComponent from "~/components/common/forms/ButtonComponent";
 import ListPageShell from "~/components/common/ListPageShell";
 import { PageContainer } from "~/components/common/PageContainer";
+import { FAMILY_PRODUCT_STATUS_CONFIG } from "~/constants/orderStatus";
+import { collectionPhase, sortProductsByCollection, type CollectionPhase } from "~/utils/collectionPhase";
 
 export function meta({}: Route.MetaArgs) {
     return [
@@ -36,9 +38,30 @@ export default function Merch() {
     const [error, setError] = useState<string | null>(null);
     const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
     const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
+    const [showPast, setShowPast] = useState(false);
 
     const isProductAdmin = hasPermission({ obj: "product", action: "update" }) ||
         hasPermission({ obj: "product", action: "create" });
+
+    const phaseOfProduct = useCallback((product: Product): CollectionPhase => {
+        const drop = product.familyProductId ? drops.find((d) => d.id === product.familyProductId) : undefined;
+        return collectionPhase(drop?.status);
+    }, [drops]);
+
+    // Solo el admin de merch ve agrupado y ordenado; el resto mantiene la lista tal cual.
+    const orderedProducts = useMemo(
+        () => (isProductAdmin ? sortProductsByCollection(products, drops) : products),
+        [isProductAdmin, products, drops],
+    );
+
+    const phaseCounts = useMemo(() => {
+        const counts: Record<CollectionPhase, number> = { draft: 0, current: 0, past: 0 };
+        products.forEach((p) => { counts[phaseOfProduct(p)] += 1; });
+        return counts;
+    }, [products, phaseOfProduct]);
+
+    // Con búsqueda o filtro de colección se incluyen también las anteriores; sin vigentes, también.
+    const hidePast = isProductAdmin && !showPast && phaseCounts.past > 0 && phaseCounts.draft + phaseCounts.current > 0;
 
     useEffect(() => {
         const loadData = async () => {
@@ -104,12 +127,16 @@ export default function Merch() {
         }
 
         const dropFilter = filters.familyProductId as string[] | undefined;
-        if (dropFilter && dropFilter.length > 0) {
+        const hasDropFilter = !!dropFilter && dropFilter.length > 0;
+        if (hasDropFilter) {
             if (!product.familyProductId || !dropFilter.includes(product.familyProductId)) return false;
         }
 
+        const hasSearch = !!searchQuery?.trim();
+        if (hidePast && !hasSearch && !hasDropFilter && phaseOfProduct(product) === "past") return false;
+
         return true;
-    }, []);
+    }, [hidePast, phaseOfProduct]);
 
     const openImageModal = (product: Product, index: number) => {
         setSelectedProduct(product);
@@ -198,10 +225,38 @@ export default function Merch() {
                             </span>
                         )}
                     </p>
+                    {isProductAdmin && phaseCounts.past > 0 && phaseCounts.draft + phaseCounts.current > 0 && (
+                        <button type="button"
+                            onClick={() => setShowPast((v) => !v)}
+                            aria-pressed={showPast}
+                            className="text-sm text-yambo-green-700 hover:text-yambo-green-900 underline"
+                        >
+                            {showPast
+                                ? t("merch.hidePast")
+                                : t("merch.showPast", { count: phaseCounts.past })}
+                        </button>
+                    )}
                 </div>
             </>
         );
-    }, [drops, t]);
+    }, [drops, t, isProductAdmin, phaseCounts, showPast]);
+
+    const renderGroupHeader = useCallback((product: Product, previous: Product | null) => {
+        if (!isProductAdmin) return null;
+        const phase = phaseOfProduct(product);
+        if (previous && phaseOfProduct(previous) === phase) return null;
+        const titles: Record<CollectionPhase, string> = {
+            draft: t("merch.sectionDraft"),
+            current: t("merch.sectionCurrent"),
+            past: t("merch.sectionPast"),
+        };
+        return (
+            <h2 className={`text-lg font-bold font-display flex items-baseline gap-2 border-b border-gray-100 pb-1 ${phase === "past" ? "text-gray-400" : "text-yambo-black"}`}>
+                {titles[phase]}
+                <span className="text-sm font-normal text-gray-400">{phaseCounts[phase]}</span>
+            </h2>
+        );
+    }, [isProductAdmin, phaseOfProduct, phaseCounts, t]);
 
     const renderEmptyState = useCallback((clearFilters: () => void) => (
         <div className="text-center py-12 bg-white rounded-2xl shadow-sm border border-gray-100">
@@ -223,8 +278,13 @@ export default function Merch() {
             ? drops.find(drop => drop.id === product.familyProductId)
             : null;
 
+        const isPast = isProductAdmin && phaseOfProduct(product) === "past";
+        const statusConfig = isProductAdmin && productDrop?.status
+            ? FAMILY_PRODUCT_STATUS_CONFIG[productDrop.status as keyof typeof FAMILY_PRODUCT_STATUS_CONFIG]
+            : undefined;
+
         return (
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md hover:-translate-y-0.5 transition-all flex md:flex-col">
+            <div className={`bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md hover:-translate-y-0.5 transition-all flex md:flex-col ${isPast ? "opacity-60 grayscale hover:opacity-100 hover:grayscale-0" : ""}`}>
                 {/* Mobile: thumbnail left */}
                 <div className="block md:hidden w-24 h-24 shrink-0">
                     {product.images && product.images.length > 0 ? (
@@ -262,6 +322,11 @@ export default function Merch() {
                                     <span className="inline-block bg-yambo-green-50 text-yambo-green-700 px-2 py-0.5 md:px-2.5 md:py-1 rounded-full font-medium text-[10px] md:text-sm">
                                         {productDrop.name}
                                     </span>
+                                    {statusConfig && (
+                                        <span className={`inline-block ml-1 px-2 py-0.5 md:px-2.5 md:py-1 rounded-full font-medium text-[10px] md:text-sm ${statusConfig.className}`}>
+                                            {statusConfig.shortLabel}
+                                        </span>
+                                    )}
                                     {productDrop.endTms && (
                                         <p className="hidden md:block mt-1 text-gray-400 text-sm">
                                             {t("merch.availableUntil")} {new Date(productDrop.endTms).toLocaleDateString('es-ES', {
@@ -301,7 +366,7 @@ export default function Merch() {
                 </div>
             </div>
         );
-    }, [drops, hasPermission, navigate, t]);
+    }, [drops, hasPermission, navigate, t, isProductAdmin, phaseOfProduct]);
 
     if (loading) {
         return (
@@ -340,9 +405,10 @@ export default function Merch() {
             }
             columns={columns}
             keyField="id"
-            data={products}
+            data={orderedProducts}
             extraFilters={extraFilters}
             filterFn={filterFn}
+            alwaysApplyFilterFn={isProductAdmin}
             renderAboveContent={renderAboveContent}
             renderEmptyState={renderEmptyState}
             display={{
@@ -351,6 +417,7 @@ export default function Merch() {
                 gridClassName: "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6",
                 emptyMessage: t("merch.noArticles"),
                 onRowClick: (product: Product) => navigate(`/mi-espacio/articulos/${product.id}`),
+                renderGroupHeader,
             }}
             features={{
                 enablePagination: false,
