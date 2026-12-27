@@ -21,6 +21,8 @@ export interface CreateOrderRequest {
     justification?: string;
     /** Opcional: ID de una incidencia existente a la que vincular la edición. */
     issueId?: string;
+    /** Administración: autoriza expresamente pedir en una colección cerrada, entregada, cancelada o fuera de fechas. */
+    allowClosedCollection?: boolean;
 }
 
 export interface UpdateOrderStatusRequest {

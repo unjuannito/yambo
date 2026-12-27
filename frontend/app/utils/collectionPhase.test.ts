@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectionPhase, sortProductsByCollection } from "./collectionPhase";
+import { collectionPhase, orderAvailability, sortProductsByCollection } from "./collectionPhase";
 
 const col = (id: string, status: string, start: string, end: string) => ({ id, status, startTms: start, endTms: end });
 
@@ -43,5 +43,25 @@ describe("sortProductsByCollection", () => {
         const input = [p("B", "later"), p("A", "soon")];
         sortProductsByCollection(input, cols);
         expect(input.map((x) => x.name)).toEqual(["B", "A"]);
+    });
+});
+
+describe("orderAvailability", () => {
+    const now = new Date("2026-06-01T12:00:00");
+    const open = { status: "OPEN", startTms: "2026-05-01T00:00:00", endTms: "2026-07-01T00:00:00" };
+
+    it("permite pedir en una colección abierta y en fechas", () => {
+        expect(orderAvailability(open, now)).toEqual({ orderable: true });
+        expect(orderAvailability(null, now)).toEqual({ orderable: true });
+    });
+    it("bloquea por fecha aunque siga OPEN", () => {
+        expect(orderAvailability({ ...open, endTms: "2026-05-20T00:00:00" }, now)).toEqual({ orderable: false, reason: "closed" });
+        expect(orderAvailability({ ...open, startTms: "2026-06-10T00:00:00" }, now)).toEqual({ orderable: false, reason: "notStarted" });
+    });
+    it("bloquea por estado aunque las fechas valgan", () => {
+        expect(orderAvailability({ ...open, status: "ORDER_CLOSED" }, now)).toEqual({ orderable: false, reason: "closed" });
+        expect(orderAvailability({ ...open, status: "TO_BE_DELIVERED" }, now)).toEqual({ orderable: false, reason: "closed" });
+        expect(orderAvailability({ ...open, status: "DELIVERED" }, now)).toEqual({ orderable: false, reason: "delivered" });
+        expect(orderAvailability({ ...open, status: "CANCELED" }, now)).toEqual({ orderable: false, reason: "canceled" });
     });
 });

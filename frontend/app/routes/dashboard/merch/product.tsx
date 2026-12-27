@@ -1,14 +1,19 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "~/i18n/config";
-import { useParams, useNavigate } from "react-router";
+import { useParams, useNavigate, Link } from "react-router";
 import { productService, type Product } from "~/services/productService";
 import { familyProductService, type FamilyProduct } from "~/services/familyProductService";
 import { productViewService } from "~/services/productViewService";
 import { useCart } from "~/context/CartContext";
 import ButtonComponent from "~/components/common/forms/ButtonComponent";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
+import {
+    faArrowLeft, faLock, faTruckFast, faBan, faClock, faChevronRight, faChevronLeft, faCalendarDays,
+    faMagnifyingGlassPlus, faShirt, faCartShopping, faFileLines, faRulerCombined,
+} from "@fortawesome/free-solid-svg-icons";
+import { transposeMarkdownTable } from "~/utils/markdownTable";
+import { orderAvailability, type OrderBlockReason } from "~/utils/collectionPhase";
 import ProductOptionsFields from "~/components/common/forms/ProductOptionsFields";
 import { calculateProductPrice } from "~/utils/calculatePrice";
 import MarkdownEditor from "~/components/common/forms/MarkdownEditor";
@@ -17,6 +22,30 @@ import { LoadingSpinner } from "~/components/common/LoadingSpinner";
 import { ErrorMessage } from "~/components/common/ErrorMessage";
 import { getErrorMessage } from "~/types/error";
 import toast from "react-hot-toast";
+
+/** Separa el texto en descripción y «Guía de tallas» (a partir de ese encabezado), si existe. */
+export function splitDescription(markdown?: string | null): { descriptionMarkdown: string; sizeGuideMarkdown: string } {
+    const text = (markdown ?? "").trim();
+    const match = /^#{1,3}\s*gu[ií]a de tallas\s*$/im.exec(text);
+    if (!match) return { descriptionMarkdown: text, sizeGuideMarkdown: "" };
+    return {
+        descriptionMarkdown: text.slice(0, match.index).trim(),
+        sizeGuideMarkdown: text.slice(match.index + match[0].length).trim(),
+    };
+}
+
+/** Primer párrafo de texto plano, para el resumen junto al precio. */
+export function firstParagraph(markdown: string): string {
+    const block = markdown.split(/\n\s*\n/).find((b) => b.trim() && !/^(#|!\[|\||[-*] )/.test(b.trim()));
+    return block ? block.replace(/[*_`]/g, "").trim() : "";
+}
+
+const BLOCK_STYLES: Record<OrderBlockReason, { icon: typeof faLock; box: string }> = {
+    closed: { icon: faLock, box: "bg-amber-50 border-amber-200 text-amber-900" },
+    delivered: { icon: faTruckFast, box: "bg-gray-50 border-gray-200 text-gray-700" },
+    canceled: { icon: faBan, box: "bg-red-50 border-red-200 text-red-800" },
+    notStarted: { icon: faClock, box: "bg-blue-50 border-blue-200 text-blue-800" },
+};
 
 export function meta() {
     return [
@@ -40,6 +69,8 @@ export default function ProductPage() {
     const [configuration, setConfiguration] = useState<Record<string, any>>({});
     const [totalPrice, setTotalPrice] = useState(0);
     const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
+    const [activeImage, setActiveImage] = useState(0);
+    const [activeTab, setActiveTab] = useState<"description" | "sizes">("description");
 
     useEffect(() => {
         const loadProduct = async () => {
@@ -82,8 +113,20 @@ export default function ProductPage() {
         }
     }, [configuration, product]);
 
+    const { descriptionMarkdown, sizeGuideMarkdown } = splitDescription(product?.description);
+    // La guía mezcla ilustración y tabla: la ilustración va a un lado y la tabla al otro.
+    const sizeGuideLines = sizeGuideMarkdown.split("\n");
+    const sizeGuideImages = sizeGuideLines.filter((l) => /^!\[/.test(l.trim())).join("\n\n");
+    const rawSizeGuideRest = sizeGuideLines.filter((l) => !/^!\[/.test(l.trim())).join("\n").trim();
+    // La tabla se gira (tallas en filas): con 13 columnas no cabe en móvil sin desplazarla.
+    const sizeGuideRest = transposeMarkdownTable(rawSizeGuideRest);
+    const summary = product?.shortDescription || firstParagraph(descriptionMarkdown);
+
+    const availability = orderAvailability(drop);
+    const blockReason = availability.orderable ? null : availability.reason;
+
     const handleAddToCart = () => {
-        if (!product) return;
+        if (!product || blockReason) return;
 
         const missingRequired = product.options.filter(
             (option) => option.required && !configuration[option.name]
@@ -145,9 +188,16 @@ export default function ProductPage() {
         );
     }
 
+    const formatEuro = (value: number) => value.toFixed(2).replace(".", ",") + " €";
+    const formatDate = (iso: string) =>
+        new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
+    const images = product.images ?? [];
+    const currentIndex = Math.min(activeImage, Math.max(images.length - 1, 0));
+    const hasTabs = !!sizeGuideMarkdown;
+
     return (
-        <main className="flex flex-col p-3 sm:p-6 w-full max-w-4xl mx-auto">
-            <div className="mb-6">
+        <main className="flex flex-col p-3 sm:p-6 w-full max-w-7xl mx-auto">
+            <div className="mb-4 sm:mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <ButtonComponent
                     onClick={() => navigate("/mi-espacio/articulos")}
                     variant="neutral"
@@ -158,113 +208,137 @@ export default function ProductPage() {
                         {t("merch.backToArticles")}
                     </span>
                 </ButtonComponent>
+                <nav aria-label="breadcrumb" className="hidden sm:flex items-center gap-2 text-sm text-gray-500 min-w-0">
+                    <Link to="/mi-espacio/articulos" className="hover:text-yambo-green-700">{t("merch.articles")}</Link>
+                    {drop && (
+                        <>
+                            <FontAwesomeIcon icon={faChevronRight} className="w-2.5 h-2.5 text-gray-300" />
+                            <span className="truncate">{drop.name}</span>
+                        </>
+                    )}
+                    <FontAwesomeIcon icon={faChevronRight} className="w-2.5 h-2.5 text-gray-300" />
+                    <span className="font-semibold text-yambo-black truncate">{product.name}</span>
+                </nav>
             </div>
 
-            <div className="lg:grid lg:grid-cols-2 lg:gap-6">
-                {/* Left column: Info + Image carousel */}
-                <div className="space-y-4 sm:space-y-6 mb-4 sm:mb-6 lg:mb-0">
-                    {/* Info block: name + short description + drop */}
-                    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
-                        <h1 className="text-2xl sm:text-3xl font-extrabold font-display text-yambo-black mb-2">{product.name}</h1>
-                        {product.shortDescription && (
-                            <p className="text-sm sm:text-base text-gray-600 mb-3">{product.shortDescription}</p>
-                        )}
-                        {drop && (
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className="inline-block bg-gradient-to-r from-yambo-green-500 to-yambo-green-600 text-white px-3 py-1 rounded-full font-medium text-xs sm:text-sm">
-                                    {drop.name}
-                                </span>
-                                {drop.endTms && (
-                                    <span className="text-xs sm:text-sm text-gray-500">
-                                        {t("merch.availableUntil")}{' '}
-                                        {new Date(drop.endTms).toLocaleDateString('es-ES', {
-                                            day: 'numeric', month: 'long', year: 'numeric'
-                                        })}
-                                    </span>
-                                )}
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Image carousel */}
-                    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
-                        {product.images && product.images.length > 0 ? (
-                            <div className="space-y-3">
-                                <div className="relative aspect-[4/3] sm:aspect-[16/9] bg-gray-50 rounded-xl overflow-hidden flex items-center justify-center">
-                                    <img
-                                        src={product.images[selectedImageIndex ?? 0]}
-                                        alt={product.name}
-                                        className="w-full h-full object-contain cursor-pointer hover:opacity-90 transition-opacity"
-                                        onClick={() => openImageModal(selectedImageIndex ?? 0)}
-                                    />
-                                    {product.images.length > 1 && (
-                                        <>
-                                            <button type="button"
-                                                onClick={(e) => { e.stopPropagation(); prevImage(); }}
-                                                className="absolute left-3 top-1/2 -translate-y-1/2 bg-black/40 text-white rounded-full w-9 h-9 flex items-center justify-center hover:bg-black/60 transition-all text-lg"
-                                                aria-label={t("merch.prevImage")}
-                                            >‹</button>
-                                            <button type="button"
-                                                onClick={(e) => { e.stopPropagation(); nextImage(); }}
-                                                className="absolute right-3 top-1/2 -translate-y-1/2 bg-black/40 text-white rounded-full w-9 h-9 flex items-center justify-center hover:bg-black/60 transition-all text-lg"
-                                                aria-label={t("merch.nextImage")}
-                                            >›</button>
-                                        </>
-                                    )}
-                                </div>
-
-                                {/* Dots navigation (mobile only) */}
-                                {product.images.length > 1 && (
-                                    <div className="flex justify-center gap-2 lg:hidden">
-                                        {product.images.map((_, idx) => (
-                                            <button type="button"
-                                                key={idx}
-                                                onClick={() => setSelectedImageIndex(idx)}
-                                                className={`w-2.5 h-2.5 rounded-full transition-all ${
-                                                    (selectedImageIndex ?? 0) === idx
-                                                        ? 'bg-yambo-green-600 scale-110'
-                                                        : 'bg-gray-300 hover:bg-gray-400'
-                                                }`}
-                                            />
-                                        ))}
-                                    </div>
-                                )}
-
-                                {/* Thumbnail previews (desktop only) */}
-                                {product.images.length > 1 && (
-                                    <div className="hidden lg:grid lg:grid-cols-4 gap-2">
-                                        {product.images.map((image, idx) => (
-                                            <button type="button"
-                                                key={idx}
-                                                onClick={() => setSelectedImageIndex(idx)}
-                                                className={`relative rounded-lg overflow-hidden border-2 transition-all ${
-                                                    (selectedImageIndex ?? 0) === idx
-                                                        ? 'border-yambo-green-600 ring-2 ring-yambo-green-600/30'
-                                                        : 'border-transparent hover:border-gray-300'
-                                                }`}
-                                            >
-                                                <img
-                                                    src={image}
-                                                    alt={`${product.name} ${idx + 1}`}
-                                                    className="w-full h-16 object-cover"
-                                                />
-                                            </button>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        ) : (
-                            <div className="w-full aspect-[4/3] bg-gray-100 rounded-xl flex items-center justify-center">
-                                <span className="text-gray-400">{t("merch.noImage")}</span>
-                            </div>
-                        )}
+            {blockReason && (
+                <div role="status" className={`mb-4 sm:mb-6 flex items-start gap-3 rounded-2xl border p-4 ${BLOCK_STYLES[blockReason].box}`}>
+                    <FontAwesomeIcon icon={BLOCK_STYLES[blockReason].icon} className="w-4 h-4 mt-1 shrink-0" />
+                    <div>
+                        <p className="font-bold">{t(`merch.block.${blockReason}.title`)}</p>
+                        <p className="text-sm opacity-90">
+                            {t(`merch.block.${blockReason}.text`, {
+                                date: drop ? formatDate(blockReason === "notStarted" ? drop.startTms : drop.endTms) : "",
+                            })}
+                        </p>
                     </div>
                 </div>
+            )}
 
-                {/* Right column: Purchase card (sticky on desktop) */}
-                <div className="lg:sticky lg:top-8 h-fit">
+            {/* Móvil: una columna (título, galería, precio y texto, formulario). Escritorio: galería | info | formulario. */}
+            <div className={`grid grid-cols-1 gap-x-8 gap-y-5 ${blockReason ? "lg:grid-cols-[1.25fr_1fr]" : "lg:grid-cols-[1.25fr_1fr_1.1fr]"} lg:grid-rows-[auto_1fr] lg:items-start`}>
+                {/* Título + colección + disponibilidad */}
+                <div className="lg:col-start-2 lg:row-start-1">
+                    <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold font-display text-yambo-black leading-tight mb-3">
+                        {product.name}
+                    </h1>
+                    {drop && (
+                        <div className="space-y-2">
+                            <span className="inline-block bg-yambo-green-600 text-white px-4 py-1.5 rounded-full font-semibold text-sm">
+                                {drop.name}
+                            </span>
+                            {drop.endTms && (
+                                <p className="flex items-center gap-2 text-sm sm:text-base text-gray-600">
+                                    <FontAwesomeIcon icon={faCalendarDays} className="w-4 h-4 text-gray-500" />
+                                    <span>
+                                        {t(blockReason === "notStarted" ? "merch.availableFrom" : blockReason ? "merch.orderedUntil" : "merch.availableUntil")}{" "}
+                                        {formatDate(blockReason === "notStarted" ? drop.startTms : drop.endTms)}
+                                    </span>
+                                </p>
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                {/* Galería */}
+                <div className="lg:col-start-1 lg:row-start-1 lg:row-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-2 sm:p-3">
+                    {images.length > 0 ? (
+                        <div className="space-y-3">
+                            <div className="relative aspect-[2/1] sm:aspect-[4/3] lg:aspect-[6/5] bg-gray-50 rounded-xl overflow-hidden flex items-center justify-center">
+                                <img
+                                    src={images[currentIndex]}
+                                    alt={product.name}
+                                    className="w-full h-full object-contain cursor-zoom-in"
+                                    onClick={() => openImageModal(currentIndex)}
+                                />
+                                <button type="button"
+                                    onClick={() => openImageModal(currentIndex)}
+                                    className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white shadow flex items-center justify-center text-gray-600 hover:text-yambo-green-700"
+                                    aria-label={t("merch.zoomImage")}
+                                >
+                                    <FontAwesomeIcon icon={faMagnifyingGlassPlus} className="w-4 h-4" />
+                                </button>
+                                {images.length > 1 && (
+                                    <>
+                                        <button type="button"
+                                            onClick={(e) => { e.stopPropagation(); setActiveImage((currentIndex - 1 + images.length) % images.length); }}
+                                            className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white shadow flex items-center justify-center text-gray-700 hover:text-yambo-green-700"
+                                            aria-label={t("merch.prevImage")}
+                                        >
+                                            <FontAwesomeIcon icon={faChevronLeft} className="w-3.5 h-3.5" />
+                                        </button>
+                                        <button type="button"
+                                            onClick={(e) => { e.stopPropagation(); setActiveImage((currentIndex + 1) % images.length); }}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white shadow flex items-center justify-center text-gray-700 hover:text-yambo-green-700"
+                                            aria-label={t("merch.nextImage")}
+                                        >
+                                            <FontAwesomeIcon icon={faChevronRight} className="w-3.5 h-3.5" />
+                                        </button>
+                                    </>
+                                )}
+                            </div>
+
+                            {images.length > 1 && (
+                                <div className="flex gap-2 overflow-x-auto pb-1">
+                                    {images.map((image, idx) => (
+                                        <button type="button"
+                                            key={idx}
+                                            onClick={() => setActiveImage(idx)}
+                                            aria-label={`${product.name} ${idx + 1}`}
+                                            aria-current={currentIndex === idx}
+                                            className={`shrink-0 w-16 h-14 sm:w-[4.5rem] sm:h-16 rounded-lg overflow-hidden bg-gray-50 border-2 transition-all ${
+                                                currentIndex === idx
+                                                    ? "border-yambo-green-600 p-0.5"
+                                                    : "border-gray-100 hover:border-gray-300"
+                                            }`}
+                                        >
+                                            <img src={image} alt="" className="w-full h-full object-cover rounded-md" />
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="w-full aspect-[4/3] bg-gray-100 rounded-xl flex items-center justify-center">
+                            <span className="text-gray-400">{t("merch.noImage")}</span>
+                        </div>
+                    )}
+                </div>
+
+                {/* Precio + resumen */}
+                <div className="lg:col-start-2 lg:row-start-2 space-y-3">
+                    <p className="text-3xl sm:text-4xl font-extrabold text-yambo-green-600">{formatEuro(product.basePrice)}</p>
+                    {summary && <p className="text-base text-gray-700 leading-relaxed">{summary}</p>}
+                </div>
+
+                {/* Panel de pedido (fijo en escritorio). Sin pedidos, no se muestra ningún campo. */}
+                {!blockReason && (
+                <div className="lg:col-start-3 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-6">
                     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
-                        <h2 className="text-lg font-bold font-display text-yambo-black mb-4">{t("merch.productOptions")}</h2>
+                        <h2 className="flex items-center gap-2.5 text-lg sm:text-xl font-bold font-display text-yambo-black mb-4">
+                            <FontAwesomeIcon icon={faShirt} className="w-5 h-5 text-yambo-green-600" />
+                            {t("merch.customizeOrder")}
+                        </h2>
                         <div className="space-y-4">
                             <ProductOptionsFields
                                 product={product}
@@ -276,27 +350,72 @@ export default function ProductPage() {
                         <hr className="my-4 border-gray-100" />
 
                         <div className="flex items-center justify-between mb-4">
-                            <span className="text-base sm:text-lg font-bold text-yambo-black">{t("merch.totalLabel")}</span>
-                            <span className="text-xl sm:text-2xl font-extrabold text-yambo-green-600">{totalPrice.toFixed(2).replace('.', ',')} €</span>
+                            <span className="text-base sm:text-xl font-bold text-yambo-black">{t("merch.totalLabel")}</span>
+                            <span className="text-xl sm:text-2xl font-extrabold text-yambo-green-600">{formatEuro(totalPrice)}</span>
                         </div>
 
                         <ButtonComponent className="w-full" variant="primary" onClick={handleAddToCart}>
-                            {t("merch.addToCart")}
+                            <span className="inline-flex items-center justify-center gap-2.5">
+                                <FontAwesomeIcon icon={faCartShopping} className="w-4 h-4" />
+                                {t("merch.addToCart")}
+                            </span>
                         </ButtonComponent>
                     </div>
+                </div>
+                )}
+            </div>
 
-                    {product.description && (
-                        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 mt-4 sm:mt-6">
-                            <h2 className="text-lg font-bold font-display text-yambo-black mb-4">{t("merch.productDescription")}</h2>
-                            <MarkdownEditor
-                                value={product.description}
-                                readOnly
-                                className="border rounded-xl"
-                            />
+            {/* Pestañas: Descripción y Guía de tallas (si el texto la incluye) */}
+            {(descriptionMarkdown || sizeGuideMarkdown) && (
+                <section className="mt-6 sm:mt-8">
+                    {hasTabs && (
+                        <div role="tablist" className="inline-flex max-w-full gap-1 bg-white rounded-2xl shadow-sm border border-gray-100 p-1.5 mb-4">
+                            {([
+                                { key: "description", label: t("merch.tabDescription"), icon: faFileLines },
+                                { key: "sizes", label: t("merch.tabSizeGuide"), icon: faRulerCombined },
+                            ] as const).map((tab) => (
+                                <button type="button"
+                                    key={tab.key}
+                                    role="tab"
+                                    aria-selected={activeTab === tab.key}
+                                    onClick={() => setActiveTab(tab.key)}
+                                    className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-xl text-sm sm:text-base font-semibold transition-colors ${
+                                        activeTab === tab.key
+                                            ? "bg-yambo-green-600 text-white"
+                                            : "text-gray-700 hover:bg-gray-50"
+                                    }`}
+                                >
+                                    <FontAwesomeIcon icon={tab.icon} className="w-4 h-4" />
+                                    {tab.label}
+                                </button>
+                            ))}
                         </div>
                     )}
-                </div>
-            </div>
+                    <div role="tabpanel" className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
+                        <h2 className="text-xl sm:text-2xl font-extrabold font-display text-yambo-black mb-4">
+                            {activeTab === "sizes" && hasTabs ? t("merch.tabSizeGuide") : t("merch.productDescription")}
+                        </h2>
+                        {activeTab === "sizes" && hasTabs ? (
+                            <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:items-start">
+                                {sizeGuideImages && (
+                                    <div className="min-w-0 overflow-x-auto [&_img]:max-w-full [&_img]:h-auto">
+                                        <MarkdownEditor key="sg-img" value={sizeGuideImages} readOnly className="border-0" />
+                                    </div>
+                                )}
+                                {sizeGuideRest && (
+                                    <div className="min-w-0 overflow-x-auto [&_img]:max-w-full [&_img]:h-auto">
+                                        <MarkdownEditor key="sg-rest" value={sizeGuideRest} readOnly className="border-0" />
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="min-w-0 overflow-x-auto [&_img]:max-w-full [&_img]:h-auto">
+                                <MarkdownEditor key="desc" value={descriptionMarkdown} readOnly className="border-0" />
+                            </div>
+                        )}
+                    </div>
+                </section>
+            )}
 
             {/* Image Modal */}
             {selectedImageIndex !== null && product?.images && (
