@@ -137,6 +137,7 @@ public class FamilyProductService {
                     .basePrice(original.getBasePrice())
                     .optionsJson(original.getOptionsJson())
                     .description(original.getDescription())
+                    .contentJson(original.getContentJson())
                     .shortDescription(original.getShortDescription())
                     .familyProduct(copy)
                     .build();

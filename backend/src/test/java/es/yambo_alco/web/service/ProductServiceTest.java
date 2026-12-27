@@ -977,4 +977,47 @@ class ProductServiceTest {
         assertThrows(es.yambo_alco.web.exception.ResourceNotFoundException.class,
                 () -> productService.getProductById("P009"));
     }
+
+    @Test
+    void createProduct_WithContent_ShouldStoreContentAndMirrorDescription() {
+        User user = User.builder().id("U001").profiles(Set.of(Profile.builder().id("ADMIN").build())).build();
+        when(authService.getCurrentUser(true)).thenReturn(user);
+        when(productRepository.existsByNameAndFamilyProductIsNull("Con ficha")).thenReturn(false);
+        when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        es.yambo_alco.web.model.ProductContent content = es.yambo_alco.web.model.ProductContent.builder()
+                .features(List.of(new es.yambo_alco.web.model.ProductContent.Feature("users", "Unisex")))
+                .sections(List.of(
+                        es.yambo_alco.web.model.ProductContent.Section.builder().type("description").markdown("Texto").build(),
+                        es.yambo_alco.web.model.ProductContent.Section.builder().type("sizeGuide").enabled(false).markdown("| a |").build()))
+                .build();
+
+        Product result = productService.createProduct("Con ficha", null, BigDecimal.TEN, new ArrayList<>(),
+                new ArrayList<>(), null, null, content);
+
+        assertEquals("Texto", result.getDescription());
+        assertEquals(2, result.getContent().getSections().size());
+        assertFalse(result.getContent().getSections().get(1).isEnabled());
+        assertEquals("Unisex", result.getContent().getFeatures().get(0).getLabel());
+    }
+
+    @Test
+    void updateProduct_WithContent_ShouldReplaceContent_AndWithoutItKeepsIt() {
+        Product existing = Product.builder().id("P001").name("Viejo").build();
+        existing.setContent(es.yambo_alco.web.model.ProductContent.builder().sections(List.of(
+                es.yambo_alco.web.model.ProductContent.Section.builder().type("description").markdown("Antes").build())).build());
+        when(productRepository.findById("P001")).thenReturn(Optional.of(existing));
+        when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // Sin contenido: no se toca
+        Product same = productService.updateProduct("P001", null, null, null, null, null, null, null, null, null);
+        assertEquals("Antes", same.getDescription());
+
+        // Con contenido: se reemplaza y `description` sigue a la sección
+        es.yambo_alco.web.model.ProductContent nuevo = es.yambo_alco.web.model.ProductContent.builder().sections(List.of(
+                es.yambo_alco.web.model.ProductContent.Section.builder().type("description").markdown("Después").build())).build();
+        Product changed = productService.updateProduct("P001", null, null, null, null, null, null, null, null, nuevo);
+        assertEquals("Después", changed.getDescription());
+        assertEquals("Después", changed.getContent().descriptionMarkdown());
+    }
 }

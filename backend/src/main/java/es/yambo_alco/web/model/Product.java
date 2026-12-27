@@ -57,8 +57,18 @@ public class Product {
     @JdbcTypeCode(SqlTypes.JSON)
     private String imagesJson = "[]";
 
+    /**
+     * Copia en texto plano de la sección «Descripción» de {@link #content}; se mantiene
+     * para búsquedas y para el resto de usos del campo. La fuente de verdad es {@code content}.
+     */
     @Column(columnDefinition = "TEXT")
     private String description;
+
+    /** Contenido de la ficha (características y secciones) como JSON. */
+    @Builder.Default
+    @Column(nullable = false, columnDefinition = "jsonb", name = "content")
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String contentJson = ProductContent.EMPTY_JSON;
 
     @Column(name = "short_description", columnDefinition = "TEXT")
     private String shortDescription;
@@ -72,6 +82,9 @@ public class Product {
 
     @Transient
     private List<String> images;
+
+    @Transient
+    private ProductContent content;
 
     private static final ObjectMapper objectMapper = new ObjectMapper()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
@@ -134,9 +147,39 @@ public class Product {
         }
     }
 
+    public ProductContent getContent() {
+        if (content == null) {
+            try {
+                content = ProductContent.sanitize(contentJson == null ? null
+                        : objectMapper.readValue(contentJson, ProductContent.class));
+            } catch (Exception e) {
+                content = new ProductContent();
+            }
+        }
+        return content;
+    }
+
+    /** Guarda el contenido normalizado y mantiene {@code description} como copia de la descripción. */
+    public void setContent(ProductContent content) {
+        this.content = ProductContent.sanitize(content);
+        try {
+            this.contentJson = objectMapper.writeValueAsString(this.content);
+        } catch (Exception e) {
+            this.contentJson = ProductContent.EMPTY_JSON;
+        }
+        this.description = this.content.descriptionMarkdown();
+    }
+
     @PrePersist
     @PreUpdate
     private void updateJsonFields() {
+        if (content != null) {
+            try {
+                this.contentJson = objectMapper.writeValueAsString(ProductContent.sanitize(content));
+            } catch (Exception e) {
+                this.contentJson = ProductContent.EMPTY_JSON;
+            }
+        }
         if (options != null) {
             try {
                 this.optionsJson = objectMapper.writeValueAsString(options);
