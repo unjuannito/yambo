@@ -14,6 +14,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft, faBagShopping } from "@fortawesome/free-solid-svg-icons";
 import PaymentInstructions from "~/components/shop/PaymentInstructions";
 import { ConfirmDialog } from "~/components/common/ConfirmDialog";
+import { orderAvailability } from "~/utils/collectionPhase";
 
 export function meta({}: Route.MetaArgs) {
   return [
@@ -34,18 +35,29 @@ export default function CartPage() {
   const [orderTotal, setOrderTotal] = useState<number>(0);
   const [drops, setDrops] = useState<FamilyProduct[]>([]);
 
-  useEffect(() => {
-    const loadDrops = async () => {
-      try {
-        const response = await familyProductService.listFamilyProducts(0, 200);
-        setDrops(response.content);
-      } catch (err) {
-        toast.error(getErrorMessage(err, t("merch.cartDataError")));
-      }
-    };
+  // El listado solo trae colecciones abiertas, así que se piden por id las de los artículos del carrito:
+  // hay que saber si alguna se ha cerrado desde que se añadió.
+  const dropIdsKey = Array.from(new Set(items.map((i) => i.product.familyProductId).filter(Boolean))).sort().join(",");
 
-    loadDrops();
-  }, [t]);
+  useEffect(() => {
+    const ids = dropIdsKey ? dropIdsKey.split(",") : [];
+    if (ids.length === 0) {
+      setDrops([]);
+      return;
+    }
+    let cancelled = false;
+    Promise.allSettled(ids.map((id) => familyProductService.getFamilyProduct(id))).then((results) => {
+      if (cancelled) return;
+      setDrops(results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])));
+    });
+    return () => { cancelled = true; };
+  }, [dropIdsKey]);
+
+  const closedItems = items.filter((item) => {
+    const drop = item.product.familyProductId ? drops.find((d) => d.id === item.product.familyProductId) : null;
+    return !orderAvailability(drop).orderable;
+  });
+  const hasClosedItems = closedItems.length > 0;
 
   const generateConfigKey = (configuration: Record<string, any>): string => {
     return JSON.stringify(
@@ -79,6 +91,11 @@ export default function CartPage() {
   const handleSubmitOrder = async () => {
     if (!isAuthenticated()) {
       toast.error(t("merch.authRequired"));
+      return;
+    }
+
+    if (hasClosedItems) {
+      toast.error(t("merch.cartClosedItems"));
       return;
     }
 
@@ -184,9 +201,16 @@ export default function CartPage() {
             const itemDrop = item.product.familyProductId
               ? drops.find(drop => drop.id === item.product.familyProductId)
               : null;
+            const itemAvailability = orderAvailability(itemDrop);
 
             return (
               <div key={`${item.product.id}-${configKey}`} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-6">
+                {!itemAvailability.orderable && (
+                  <p role="alert" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    <strong>{t(`merch.block.${itemAvailability.reason}.title`)}.</strong>{" "}
+                    {t("merch.cartItemClosed")}
+                  </p>
+                )}
                 <div className="flex gap-3 sm:gap-6">
                   {/* Image */}
                   <div className="flex-shrink-0">
@@ -299,11 +323,15 @@ export default function CartPage() {
               <p className="text-xs text-gray-400 mt-2">{t("merch.costNote")}</p>
             </div>
 
+            {hasClosedItems && (
+              <p role="alert" className="mb-3 text-sm text-amber-800">{t("merch.cartClosedItems")}</p>
+            )}
+
             <ButtonComponent
               variant="primary"
               className="w-full mb-3"
               onClick={handleSubmitOrder}
-              disabled={isSubmitting}
+              disabled={isSubmitting || hasClosedItems}
             >
               {isSubmitting ? t("merch.processing") : t("merch.submitOrder")}
             </ButtonComponent>

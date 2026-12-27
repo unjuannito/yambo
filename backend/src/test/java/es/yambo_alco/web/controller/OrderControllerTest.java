@@ -33,8 +33,11 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -168,7 +171,7 @@ class OrderControllerTest {
                 .email("member@example.com")
                 .build();
         when(userRepository.findById("USER999")).thenReturn(Optional.of(member));
-        when(orderService.createOrderWithJustification(eq("USER999"), any(), eq("Pedido por WhatsApp"), eq("ADMIN001"))).thenReturn(order);
+        when(orderService.createOrderWithJustification(eq("USER999"), any(), eq("Pedido por WhatsApp"), eq("ADMIN001"), eq(false))).thenReturn(order);
         when(orderService.getOrderProducts("ORD002")).thenReturn(products);
 
         String payload = """
@@ -254,7 +257,7 @@ class OrderControllerTest {
 
         User user = User.builder().id("USER001").build();
         when(authService.getCurrentUser(true)).thenReturn(user);
-        when(orderService.updateOrderProductsWithJustification(eq("ORD001"), any(), eq("Cambio de talla"), eq("USER001"))).thenReturn(order);
+        when(orderService.updateOrderProductsWithJustification(eq("ORD001"), any(), eq("Cambio de talla"), eq("USER001"), eq(false))).thenReturn(order);
         when(orderService.getOrderProducts("ORD001")).thenReturn(products);
 
         String payload = """
@@ -503,5 +506,41 @@ class OrderControllerTest {
     void confirmOrderProductDelivery_WithoutAuth_ShouldReturn403() throws Exception {
         mockMvc.perform(put("/orders/my/ORD001/deliver"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser
+    void createOrder_AllowClosedCollectionWithoutUserId_ShouldReturnBadRequest() throws Exception {
+        User currentUser = User.builder().id("ADMIN001").build();
+        when(authService.getCurrentUser(true)).thenReturn(currentUser);
+
+        mockMvc.perform(post("/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"products\":[{\"productId\":\"P1\",\"quantity\":1}],\"allowClosedCollection\":true}"))
+                .andExpect(status().isBadRequest());
+        verify(orderService, never()).createOrder(any(), any());
+        verify(orderService, never()).createOrder(any(), any(), anyBoolean());
+    }
+
+    @Test
+    @WithMockUser
+    void createOrder_AdminAllowsClosedCollection_ShouldPassFlagToService() throws Exception {
+        User admin = User.builder().id("ADMIN001").build();
+        Order order = Order.builder().id("ORD003").customerId("USER999")
+                .status(OrderStatus.PENDING_PAYMENT).createdAt(LocalDateTime.now()).build();
+        User member = User.builder().id("USER999").name("Member User").email("member@example.com").build();
+        when(authService.getCurrentUser(true)).thenReturn(admin);
+        when(permissionCheckService.hasPermission("order", "create")).thenReturn(true);
+        when(userRepository.findById("USER999")).thenReturn(Optional.of(member));
+        when(orderService.createOrderWithJustification(eq("USER999"), any(), eq("Fuera de plazo"), eq("ADMIN001"), eq(true)))
+                .thenReturn(order);
+        when(orderService.getOrderProducts("ORD003")).thenReturn(List.of());
+
+        mockMvc.perform(post("/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":\"USER999\",\"justification\":\"Fuera de plazo\",\"allowClosedCollection\":true,"
+                                + "\"products\":[{\"productId\":\"P1\",\"quantity\":1}]}"))
+                .andExpect(status().isCreated());
+        verify(orderService).createOrderWithJustification(eq("USER999"), any(), eq("Fuera de plazo"), eq("ADMIN001"), eq(true));
     }
 }

@@ -54,3 +54,30 @@ export function sortProductsByCollection<T extends Sortable>(products: T[], coll
             || a.name.localeCompare(b.name, "es");
     });
 }
+
+export type OrderBlockReason = "notStarted" | "closed" | "delivered" | "canceled";
+
+/**
+ * ¿Se puede pedir un artículo de esta colección? Exige estado OPEN y fecha dentro de rango.
+ * Sin colección, siempre se puede.
+ */
+export function orderAvailability(
+    collection: { status?: string; startTms?: string; endTms?: string } | null | undefined,
+    now: Date = new Date(),
+): { orderable: true } | { orderable: false; reason: OrderBlockReason } {
+    if (!collection) return { orderable: true };
+    switch (collection.status) {
+        case FamilyProductStatus.CANCELED: return { orderable: false, reason: "canceled" };
+        case FamilyProductStatus.DELIVERED: return { orderable: false, reason: "delivered" };
+        case FamilyProductStatus.ORDER_CLOSED:
+        case FamilyProductStatus.PENDING_FABRICATION:
+        case FamilyProductStatus.TO_BE_DELIVERED:
+            return { orderable: false, reason: "closed" };
+        case FamilyProductStatus.DRAFT: return { orderable: false, reason: "notStarted" };
+    }
+    const start = collection.startTms ? Date.parse(collection.startTms) : NaN;
+    const end = collection.endTms ? Date.parse(collection.endTms) : NaN;
+    if (!Number.isNaN(start) && now.getTime() < start) return { orderable: false, reason: "notStarted" };
+    if (!Number.isNaN(end) && now.getTime() > end) return { orderable: false, reason: "closed" };
+    return { orderable: true };
+}

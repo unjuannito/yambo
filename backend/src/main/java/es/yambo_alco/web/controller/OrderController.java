@@ -69,12 +69,15 @@ public class OrderController {
                 throw new BadRequestException("Justification is required when creating an order for another user");
             }
             Order order = orderService.createOrderWithJustification(customerId, orderProducts,
-                    request.getJustification(), currentUser.getId());
+                    request.getJustification(), currentUser.getId(), request.isAllowClosedCollection());
             List<OrderProduct> products = orderService.getOrderProducts(order.getId());
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(new OrderResponse(order, products, userRepository, productRepository, orderService));
         }
 
+        if (request.isAllowClosedCollection()) {
+            throw new BadRequestException("Solo administración puede autorizar un pedido fuera de plazo, y siempre en nombre de un socio");
+        }
         Order order = orderService.createOrder(customerId, orderProducts);
         List<OrderProduct> products = orderService.getOrderProducts(order.getId());
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -96,10 +99,11 @@ public class OrderController {
         if (request.getIssueId() != null && !request.getIssueId().isBlank()) {
             // Vincular la edición a una incidencia existente en lugar de crear una nueva.
             order = orderService.updateOrderProductsWithExistingIssue(id, operations,
-                    request.getJustification(), request.getIssueId(), currentUser.getId());
+                    request.getJustification(), request.getIssueId(), currentUser.getId(),
+                    request.isAllowClosedCollection());
         } else {
             order = orderService.updateOrderProductsWithJustification(id, operations,
-                    request.getJustification(), currentUser.getId());
+                    request.getJustification(), currentUser.getId(), request.isAllowClosedCollection());
         }
         List<OrderProduct> products = orderService.getOrderProducts(order.getId());
         return ResponseEntity.ok(new OrderResponse(order, products, userRepository, productRepository, orderService));
@@ -305,6 +309,13 @@ public class OrderController {
          * justificación como comentario a esa incidencia.
          */
         private String issueId;
+
+        /**
+         * Administración: autoriza expresamente pedir en una colección cerrada, entregada, cancelada
+         * o fuera de fechas. Requiere userId (pedido en nombre de un socio) o ser una edición, y
+         * deja constancia en la justificación.
+         */
+        private boolean allowClosedCollection;
     }
 
     @Data
