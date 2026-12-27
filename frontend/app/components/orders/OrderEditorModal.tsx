@@ -10,6 +10,7 @@ import { issueService } from "~/services/issueService";
 import { adminUserService, type UserFilters } from "~/services/adminUserService";
 import { productService, type Product } from "~/services/productService";
 import { familyProductService, type FamilyProduct } from "~/services/familyProductService";
+import { orderAvailability } from "~/utils/collectionPhase";
 import { getErrorMessage } from "~/types/error";
 import type { Order } from "~/types/order";
 import type { Issue } from "~/types/issueType";
@@ -114,6 +115,7 @@ export function OrderEditorModal({ order, isOpen, onClose, onSaved, initialUserI
     const [drops, setDrops] = useState<FamilyProduct[]>([]);
     const [products, setProducts] = useState<Product[]>([]);
     const [saving, setSaving] = useState(false);
+    const [allowClosed, setAllowClosed] = useState(false);
 
     // ── Carga inicial ──
     useEffect(() => {
@@ -123,6 +125,7 @@ export function OrderEditorModal({ order, isOpen, onClose, onSaved, initialUserI
         setUserQuery("");
         setUserResults([]);
         setJustification("");
+        setAllowClosed(false);
         setIssueMode("new");
         setExistingIssueId("");
         setLines(order
@@ -206,10 +209,24 @@ export function OrderEditorModal({ order, isOpen, onClose, onSaved, initialUserI
 
     const addLine = () => setLines((prev) => [...prev, { ...EMPTY_LINE, key: randomId() }]);
 
+    const dropClosed = (dropId?: string | null) => {
+        const drop = dropId ? drops.find((d) => d.id === dropId) : undefined;
+        return !!drop && !orderAvailability(drop).orderable;
+    };
+
     const isLineDirty = (line: EditorLine): boolean => {
         if (line.originalQuantity !== undefined && line.quantity !== line.originalQuantity) return true;
         return JSON.stringify(line.configuration ?? {}) !== JSON.stringify(line.originalConfiguration ?? {});
     };
+
+    // Líneas nuevas o cambiadas cuyo artículo está en una colección que ya no admite pedidos.
+    // Las líneas existentes sin tocar no necesitan autorización.
+    const closedLines = lines.filter((l) => {
+        if (!l.productId) return false;
+        const product = products.find((p) => p.id === l.productId);
+        if (!product || !dropClosed(product.familyProductId)) return false;
+        return !isEdit || !l.orderedProductId || isLineDirty(l);
+    });
 
     const anyLineDirty = lines.some(isLineDirty);
 
@@ -331,6 +348,12 @@ export function OrderEditorModal({ order, isOpen, onClose, onSaved, initialUserI
             }
         }
 
+        if (closedLines.length > 0 && !allowClosed) {
+            toast.error(t("orders.editor.needClosedAuth"));
+            return;
+        }
+        const allowClosedCollection = closedLines.length > 0 && allowClosed ? true : undefined;
+
         const orderProducts: CreateOrderProduct[] = isEdit
             ? buildOrderProductOperations()
             : cleanLines.map((l) => ({
@@ -346,10 +369,11 @@ export function OrderEditorModal({ order, isOpen, onClose, onSaved, initialUserI
                     products: orderProducts,
                     justification: justification.trim(),
                     issueId: issueMode === "existing" ? existingIssueId : undefined,
+                    allowClosedCollection,
                 });
                 toast.success(t("orders.editor.updated"));
             } else {
-                await orderService.createOrder({ products: orderProducts, userId: userId || undefined, justification: justification.trim() });
+                await orderService.createOrder({ products: orderProducts, userId: userId || undefined, justification: justification.trim(), allowClosedCollection });
                 toast.success(t("orders.editor.created"));
             }
             onSaved();
@@ -458,6 +482,22 @@ export function OrderEditorModal({ order, isOpen, onClose, onSaved, initialUserI
                 </div>
             )}
 
+            {/* Autorización expresa para pedir en colecciones cerradas */}
+            {closedLines.length > 0 && (
+                <label className="mb-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 cursor-pointer">
+                    <input
+                        type="checkbox"
+                        checked={allowClosed}
+                        onChange={(e) => setAllowClosed(e.target.checked)}
+                        className="mt-1 h-4 w-4 accent-yambo-green-600"
+                    />
+                    <span>
+                        <span className="block font-semibold">{t("orders.editor.closedAuthTitle")}</span>
+                        <span className="block opacity-90">{t("orders.editor.closedAuthText", { count: closedLines.length })}</span>
+                    </span>
+                </label>
+            )}
+
             {/* Justificación / comentario — obligatoria */}
             <div className="mb-5">
                 <label className="block text-sm font-semibold text-gray-700 mb-1.5">
@@ -518,7 +558,7 @@ export function OrderEditorModal({ order, isOpen, onClose, onSaved, initialUserI
                                     const dropProducts = productOptions.filter((p) => p.familyProductId === drop.id);
                                     if (dropProducts.length === 0) return null;
                                     return (
-                                        <optgroup key={drop.id} label={drop.name}>
+                                        <optgroup key={drop.id} label={dropClosed(drop.id) ? `${drop.name} (${t("orders.editor.closedTag")})` : drop.name}>
                                             {dropProducts.map((p) => (
                                                 <option key={p.id} value={p.id}>{p.name}</option>
                                             ))}

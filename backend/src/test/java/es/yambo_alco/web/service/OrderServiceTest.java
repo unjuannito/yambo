@@ -4,6 +4,7 @@ import es.yambo_alco.web.exception.BadRequestException;
 import es.yambo_alco.web.exception.ResourceNotFoundException;
 import es.yambo_alco.web.model.*;
 import es.yambo_alco.web.model.OrderFilter;
+import es.yambo_alco.web.model.enums.FamilyProductStatus;
 import es.yambo_alco.web.model.enums.IssueStatus;
 import es.yambo_alco.web.model.enums.OrderStatus;
 import es.yambo_alco.web.repository.IssueRepository;
@@ -191,7 +192,73 @@ class OrderServiceTest {
 
         BadRequestException exception = assertThrows(BadRequestException.class,
                 () -> orderService.createOrder("USER001", List.of(orderProduct)));
-        assertTrue(exception.getMessage().contains("no longer available"));
+        assertTrue(exception.getMessage().contains("ya no admite pedidos"));
+    }
+
+    private Product productInFamily(FamilyProductStatus status, LocalDateTime start, LocalDateTime end) {
+        FamilyProduct family = FamilyProduct.builder()
+                .id("FAMILY001").name("Test Family")
+                .startTms(start).endTms(end)
+                .status(status)
+                .build();
+        return Product.builder()
+                .id("PROD001").name("Test Product").basePrice(BigDecimal.TEN)
+                .familyProduct(family)
+                .build();
+    }
+
+    private OrderProduct simpleOrderProduct() {
+        return OrderProduct.builder().productId("PROD001").quantity(1).price(BigDecimal.TEN).build();
+    }
+
+    @Test
+    void createOrder_WhenCollectionNotOpenEvenWithinDates_ShouldThrowException() {
+        User user = User.builder().id("USER001").email("test@test.com").build();
+        for (FamilyProductStatus status : List.of(FamilyProductStatus.ORDER_CLOSED,
+                FamilyProductStatus.PENDING_FABRICATION, FamilyProductStatus.TO_BE_DELIVERED,
+                FamilyProductStatus.DELIVERED, FamilyProductStatus.CANCELED)) {
+            Product product = productInFamily(status, LocalDateTime.now().minusDays(1), LocalDateTime.now().plusDays(5));
+            when(userRepository.findById("USER001")).thenReturn(Optional.of(user));
+            when(productRepository.findById("PROD001")).thenReturn(Optional.of(product));
+
+            BadRequestException exception = assertThrows(BadRequestException.class,
+                    () -> orderService.createOrder("USER001", List.of(simpleOrderProduct())),
+                    "status " + status);
+            assertTrue(exception.getMessage().contains("ya no admite pedidos"), exception.getMessage());
+        }
+    }
+
+    @Test
+    void createOrder_WhenAdminAllowsClosedCollection_ShouldSkipStatusAndDateChecks() {
+        User user = User.builder().id("USER001").email("test@test.com").build();
+        Product product = productInFamily(FamilyProductStatus.DELIVERED,
+                LocalDateTime.now().minusDays(30), LocalDateTime.now().minusDays(10));
+        when(userRepository.findById("USER001")).thenReturn(Optional.of(user));
+        when(productRepository.findById("PROD001")).thenReturn(Optional.of(product));
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> {
+            Order o = inv.getArgument(0);
+            o.setId("ORD001");
+            return o;
+        });
+
+        Order result = orderService.createOrder("USER001", List.of(simpleOrderProduct()), true);
+
+        assertEquals("ORD001", result.getId());
+        verify(orderProductRepository).save(any(OrderProduct.class));
+    }
+
+    @Test
+    void createOrder_WhenDraft_ShouldThrowEvenIfAdminAllowsClosedCollection() {
+        User user = User.builder().id("USER001").email("test@test.com").build();
+        Product product = productInFamily(FamilyProductStatus.DRAFT,
+                LocalDateTime.now().minusDays(1), LocalDateTime.now().plusDays(5));
+        when(userRepository.findById("USER001")).thenReturn(Optional.of(user));
+        when(productRepository.findById("PROD001")).thenReturn(Optional.of(product));
+
+        BadRequestException exception = assertThrows(BadRequestException.class,
+                () -> orderService.createOrder("USER001", List.of(simpleOrderProduct()), true));
+        assertTrue(exception.getMessage().contains("aún no está disponible"));
+        verify(orderRepository, never()).save(any(Order.class));
     }
 
     @Test
@@ -226,7 +293,7 @@ class OrderServiceTest {
 
         BadRequestException exception = assertThrows(BadRequestException.class,
                 () -> orderService.createOrder("USER001", List.of(orderProduct)));
-        assertTrue(exception.getMessage().contains("not yet available"));
+        assertTrue(exception.getMessage().contains("aún no está disponible"));
     }
 
     @Test
@@ -262,7 +329,7 @@ class OrderServiceTest {
 
         BadRequestException exception = assertThrows(BadRequestException.class,
                 () -> orderService.createOrder("USER001", List.of(orderProduct)));
-        assertTrue(exception.getMessage().contains("not yet available"));
+        assertTrue(exception.getMessage().contains("aún no está disponible"));
     }
 
         @Test

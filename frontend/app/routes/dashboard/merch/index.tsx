@@ -16,7 +16,7 @@ import ButtonComponent from "~/components/common/forms/ButtonComponent";
 import ListPageShell from "~/components/common/ListPageShell";
 import { PageContainer } from "~/components/common/PageContainer";
 import { FAMILY_PRODUCT_STATUS_CONFIG } from "~/constants/orderStatus";
-import { collectionPhase, sortProductsByCollection, type CollectionPhase } from "~/utils/collectionPhase";
+import { collectionPhase, orderAvailability, sortProductsByCollection, type CollectionPhase } from "~/utils/collectionPhase";
 
 export function meta({}: Route.MetaArgs) {
     return [
@@ -279,6 +279,7 @@ export default function Merch() {
             : null;
 
         const isPast = isProductAdmin && phaseOfProduct(product) === "past";
+        const closedForOrders = !isProductAdmin && !!productDrop && !orderAvailability(productDrop).orderable;
         const statusConfig = isProductAdmin && productDrop?.status
             ? FAMILY_PRODUCT_STATUS_CONFIG[productDrop.status as keyof typeof FAMILY_PRODUCT_STATUS_CONFIG]
             : undefined;
@@ -322,6 +323,11 @@ export default function Merch() {
                                     <span className="inline-block bg-yambo-green-50 text-yambo-green-700 px-2 py-0.5 md:px-2.5 md:py-1 rounded-full font-medium text-[10px] md:text-sm">
                                         {productDrop.name}
                                     </span>
+                                    {closedForOrders && (
+                                        <span className="inline-block ml-1 px-2 py-0.5 md:px-2.5 md:py-1 rounded-full font-medium text-[10px] md:text-sm bg-amber-100 text-amber-800">
+                                            {t("merch.closedTag")}
+                                        </span>
+                                    )}
                                     {statusConfig && (
                                         <span className={`inline-block ml-1 px-2 py-0.5 md:px-2.5 md:py-1 rounded-full font-medium text-[10px] md:text-sm ${statusConfig.className}`}>
                                             {statusConfig.shortLabel}

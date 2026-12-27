@@ -75,7 +75,7 @@ export default function ProductOptionsFields({
                                     { value: "", label: t("merch.selectOption", { name: option.name }) },
                                     ...(option.values?.map((value) => ({
                                         value: value.id,
-                                        label: `${value.label}${value.price ? ` (+${value.price}€)` : ""}`,
+                                        label: `${value.label}${value.price ? ` (+${String(value.price).replace(".", ",")}€)` : ""}`,
                                     })) || []),
                                 ]}
                             />
@@ -96,7 +96,7 @@ export default function ProductOptionsFields({
                         return (
                             <InputComponent
                                 key={option.name}
-                                label={`${option.name}${option.price && option.price > 0 ? ` (+${option.price}€)` : ""}`}
+                                label={`${option.name}${option.price && option.price > 0 ? ` (+${String(option.price).replace(".", ",")}€)` : ""}`}
                                 type="text"
                                 value={configuration[option.name] || ""}
                                 disabled={disabled}

@@ -15,6 +15,7 @@ import es.yambo_alco.web.model.OrderStatusHistory;
 import es.yambo_alco.web.model.Product;
 import es.yambo_alco.web.model.User;
 import es.yambo_alco.web.model.enums.IssueStatus;
+import es.yambo_alco.web.model.enums.FamilyProductStatus;
 import es.yambo_alco.web.model.enums.OrderStatus;
 import es.yambo_alco.web.repository.IssueRepository;
 import es.yambo_alco.web.repository.OrderProductRepository;
@@ -68,8 +69,21 @@ public class OrderService {
     private final OrderChangeService orderChangeService;
     private final NotificationService notificationService;
 
+    private static final String CLOSED_COLLECTION_NOTE =
+            "[Pedido fuera de plazo autorizado por administración: la colección no admitía pedidos] ";
+
     @Transactional
     public Order createOrder(@NonNull String customerId, @NonNull List<OrderProduct> orderProducts) {
+        return createOrder(customerId, orderProducts, false);
+    }
+
+    /**
+     * @param allowClosedCollection solo para administración: permite pedir en colecciones cerradas,
+     *                              entregadas, canceladas o fuera de fechas (nunca borradores).
+     */
+    @Transactional
+    public Order createOrder(@NonNull String customerId, @NonNull List<OrderProduct> orderProducts,
+            boolean allowClosedCollection) {
         if (orderProducts.isEmpty()) {
             throw new BadRequestException("Order must contain at least one product");
         }
@@ -80,7 +94,7 @@ public class OrderService {
             Product product = productRepository.findById(op.getProductId())
                     .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + op.getProductId()));
 
-            validateProductAccessForOrder(customerId, product, now);
+            validateProductAccessForOrder(customerId, product, now, allowClosedCollection);
 
             BigDecimal calculatedPrice = calculatePrice(product, op.getConfiguration());
             op.setPrice(calculatedPrice);
@@ -119,10 +133,19 @@ public class OrderService {
     @Transactional
     public Order createOrderWithJustification(@NonNull String customerId, @NonNull List<OrderProduct> orderProducts,
             @NonNull String justification, @NonNull String adminUserId) {
+        return createOrderWithJustification(customerId, orderProducts, justification, adminUserId, false);
+    }
+
+    @Transactional
+    public Order createOrderWithJustification(@NonNull String customerId, @NonNull List<OrderProduct> orderProducts,
+            @NonNull String justification, @NonNull String adminUserId, boolean allowClosedCollection) {
         if (justification == null || justification.isBlank()) {
             throw new BadRequestException("Justification is required when creating an order for another user");
         }
-        Order order = createOrder(customerId, orderProducts);
+        Order order = createOrder(customerId, orderProducts, allowClosedCollection);
+        if (allowClosedCollection) {
+            justification = CLOSED_COLLECTION_NOTE + justification;
+        }
         Issue issue = createJustificationIssue(order.getId(), justification, adminUserId, "creado");
         try {
             sendOrderAdminUpdateEmail(order, "creado", justification, issue.getId(), List.of(), null);
@@ -163,7 +186,7 @@ public class OrderService {
     public Order updateOrderProducts(@NonNull String orderId, @NonNull List<OrderProductOperation> operations,
             String userId, String issueId) {
         Order order = prepareEditableOrder(orderId);
-        List<ChangeRecord> changes = applyOperations(orderId, order, operations, userId);
+        List<ChangeRecord> changes = applyOperations(orderId, order, operations, userId, false);
         recordChanges(orderId, changes, userId, issueId);
         return order;
     }
@@ -177,11 +200,11 @@ public class OrderService {
     }
 
     private List<ChangeRecord> applyOperations(String orderId, Order order,
-            List<OrderProductOperation> operations, String userId) {
+            List<OrderProductOperation> operations, String userId, boolean allowClosedCollection) {
         LocalDateTime now = LocalDateTime.now();
         List<ChangeRecord> changes = new ArrayList<>();
         for (OrderProductOperation op : operations) {
-            ChangeRecord change = applyProductOperation(orderId, order, op, now, userId);
+            ChangeRecord change = applyProductOperation(orderId, order, op, now, userId, allowClosedCollection);
             if (change != null) {
                 changes.add(change);
             }
@@ -197,7 +220,7 @@ public class OrderService {
     }
 
     private ChangeRecord applyProductOperation(String orderId, Order order, OrderProductOperation op,
-            LocalDateTime now, String userId) {
+            LocalDateTime now, String userId, boolean allowClosedCollection) {
         switch (op.action()) {
             case "removed" -> {
                 if (op.orderedProductId() == null) return null;
@@ -219,7 +242,7 @@ public class OrderService {
             case "added" -> {
                 Product product = productRepository.findById(op.productId())
                         .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + op.productId()));
-                validateProductAccessForOrder(order.getCustomerId(), product, now);
+                validateProductAccessForOrder(order.getCustomerId(), product, now, allowClosedCollection);
                 BigDecimal calculatedPrice = calculatePrice(product, op.configuration());
                 OrderProduct newOp = OrderProduct.builder()
                         .orderId(orderId)
@@ -242,7 +265,7 @@ public class OrderService {
                 Object before = productSnapshot(existing);
                 Product product = productRepository.findById(op.productId())
                         .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + op.productId()));
-                validateProductAccessForOrder(order.getCustomerId(), product, now);
+                validateProductAccessForOrder(order.getCustomerId(), product, now, allowClosedCollection);
                 BigDecimal calculatedPrice = calculatePrice(product, op.configuration());
                 existing.setProductId(op.productId());
                 existing.setQuantity(op.quantity());
@@ -318,6 +341,13 @@ public class OrderService {
     public Order updateOrderProductsWithJustification(@NonNull String orderId,
             @NonNull List<OrderProductOperation> operations,
             @NonNull String justification, @NonNull String adminUserId) {
+        return updateOrderProductsWithJustification(orderId, operations, justification, adminUserId, false);
+    }
+
+    @Transactional
+    public Order updateOrderProductsWithJustification(@NonNull String orderId,
+            @NonNull List<OrderProductOperation> operations,
+            @NonNull String justification, @NonNull String adminUserId, boolean allowClosedCollection) {
         if (justification == null || justification.isBlank()) {
             throw new BadRequestException("Justification is required when editing an order");
         }
@@ -326,8 +356,11 @@ public class OrderService {
         // poder calcular correctamente el diff (email y productos afectados).
         List<OrderProduct> before = snapshotOrderProducts(getOrderProducts(orderId));
         Order order = prepareEditableOrder(orderId);
-        List<ChangeRecord> changes = applyOperations(orderId, order, operations, adminUserId);
+        List<ChangeRecord> changes = applyOperations(orderId, order, operations, adminUserId, allowClosedCollection);
         List<OrderProduct> after = getOrderProducts(orderId);
+        if (allowClosedCollection) {
+            justification = CLOSED_COLLECTION_NOTE + justification;
+        }
 
         // La incidencia de modificación se vincula solo a los productos afectados
         // (añadidos o modificados). Si no hubo cambios, se vincula al pedido completo
@@ -359,6 +392,14 @@ public class OrderService {
     public Order updateOrderProductsWithExistingIssue(@NonNull String orderId,
             @NonNull List<OrderProductOperation> operations,
             @NonNull String justification, @NonNull String issueId, @NonNull String adminUserId) {
+        return updateOrderProductsWithExistingIssue(orderId, operations, justification, issueId, adminUserId, false);
+    }
+
+    @Transactional
+    public Order updateOrderProductsWithExistingIssue(@NonNull String orderId,
+            @NonNull List<OrderProductOperation> operations,
+            @NonNull String justification, @NonNull String issueId, @NonNull String adminUserId,
+            boolean allowClosedCollection) {
         if (justification == null || justification.isBlank()) {
             throw new BadRequestException("Justification is required when editing an order");
         }
@@ -368,8 +409,11 @@ public class OrderService {
 
         List<OrderProduct> before = snapshotOrderProducts(getOrderProducts(orderId));
         Order order = prepareEditableOrder(orderId);
-        List<ChangeRecord> changes = applyOperations(orderId, order, operations, adminUserId);
+        List<ChangeRecord> changes = applyOperations(orderId, order, operations, adminUserId, allowClosedCollection);
         List<OrderProduct> after = getOrderProducts(orderId);
+        if (allowClosedCollection) {
+            justification = CLOSED_COLLECTION_NOTE + justification;
+        }
 
         // Registra el cambio como comentario en la incidencia existente.
         issueService.addComment(issueId, justification, adminUserId, null);
@@ -585,42 +629,68 @@ public class OrderService {
         return productService.calculatePrice(product, configurationJson);
     }
 
-    private void validateProductAccessForOrder(String customerId, Product product, LocalDateTime now) {
+    private void validateProductAccessForOrder(String customerId, Product product, LocalDateTime now,
+            boolean allowClosedCollection) {
         // El acceso a un drop se valida contra el SOCIO dueño del pedido,
         // no contra el admin que lo crea/edita (issue #76).
         User customer = userRepository.findById(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + customerId));
-        validateProductAccess(customer, product, now);
+        validateProductAccess(customer, product, now, allowClosedCollection);
     }
 
-    private void validateProductAccess(User user, Product product, LocalDateTime now) {
+    /**
+     * Una colección admite pedidos solo si está OPEN y dentro de fechas. Con
+     * {@code allowClosedCollection} (administración, indicado expresamente) se omite esa
+     * comprobación; los borradores nunca admiten pedidos y el acceso por rol se mantiene.
+     */
+    private void validateProductAccess(User user, Product product, LocalDateTime now,
+            boolean allowClosedCollection) {
         // If product has no family, it's accessible to all
         if (product.getFamilyProduct() == null) {
             return;
         }
 
         FamilyProduct family = product.getFamilyProduct();
+        FamilyProductStatus status = family.getStatus();
 
-        if (family.getStatus() == es.yambo_alco.web.model.enums.FamilyProductStatus.DRAFT) {
+        if (status == FamilyProductStatus.DRAFT) {
             throw new BadRequestException(
-                    String.format("Product '%s' is not yet available", product.getName()));
+                    String.format("El artículo '%s' aún no está disponible", product.getName()));
         }
 
-        if (now.isBefore(family.getStartTms())) {
-            throw new BadRequestException(
-                    String.format("Product '%s' is not yet available. Available from: %s",
-                            product.getName(), family.getStartTms()));
-        }
-        if (now.isAfter(family.getEndTms())) {
-            throw new BadRequestException(
-                    String.format("Product '%s' is no longer available. Expired on: %s",
-                            product.getName(), family.getEndTms()));
+        if (!allowClosedCollection) {
+            if (status != FamilyProductStatus.OPEN) {
+                throw new BadRequestException(String.format(
+                        "El artículo '%s' ya no admite pedidos (colección: %s)",
+                        product.getName(), describeStatus(status)));
+            }
+            if (now.isBefore(family.getStartTms())) {
+                throw new BadRequestException(String.format(
+                        "El artículo '%s' aún no está disponible. Disponible desde: %s",
+                        product.getName(), family.getStartTms()));
+            }
+            if (now.isAfter(family.getEndTms())) {
+                throw new BadRequestException(String.format(
+                        "El artículo '%s' ya no admite pedidos. Plazo terminado el: %s",
+                        product.getName(), family.getEndTms()));
+            }
         }
 
         if (!FamilyProductRoleAccess.userHasAccess(user, family.getRoleAccess())) {
             throw new BadRequestException(
                     String.format("You don't have access to product '%s'", product.getName()));
         }
+    }
+
+    private static String describeStatus(FamilyProductStatus status) {
+        return switch (status) {
+            case ORDER_CLOSED -> "pedidos cerrados";
+            case PENDING_FABRICATION -> "en fabricación";
+            case TO_BE_DELIVERED -> "por entregar";
+            case DELIVERED -> "entregada";
+            case CANCELED -> "cancelada";
+            default -> status.name();
+        };
     }
 
     public Order getOrderById(@NonNull String orderId) {
