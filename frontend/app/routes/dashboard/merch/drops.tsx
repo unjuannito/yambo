@@ -6,6 +6,8 @@ import { useAuth } from "~/hooks/useAuth";
 import { FilterableTable } from "~/components/common/FilterableTable";
 import type { FilterableColumn } from "~/components/common/FilterableTable";
 import { Modal } from "~/components/common/Modal";
+import { CloneCollectionModal } from "~/components/dashboard/CloneCollectionModal";
+import { RoleAccessFields } from "~/components/dashboard/RoleAccessFields";
 import { WatcherManager } from "~/components/common/WatcherManager";
 import { ConfirmDialog } from "~/components/common/ConfirmDialog";
 import InputComponent from "~/components/common/forms/InputComponent";
@@ -18,7 +20,7 @@ import { familyProductService, type FamilyProduct, type RoleAccess } from "~/ser
 import { projectService, type Project } from "~/services/projectService";
 import { getErrorMessage } from "~/types/error";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faBell, faPenToSquare, faTrashCan, faCalendarDays, faFolderOpen } from "@fortawesome/free-solid-svg-icons";
+import { faBell, faClone, faPenToSquare, faTrashCan, faCalendarDays, faFolderOpen } from "@fortawesome/free-solid-svg-icons";
 import type { DropWatcher } from "~/types/issueType";
 import { FamilyProductStatus, FAMILY_PRODUCT_STATUS_CONFIG, FAMILY_PRODUCT_WORKFLOW_TRANSITIONS } from "~/constants/orderStatus";
 import toast from "react-hot-toast";
@@ -67,6 +69,7 @@ export default function MerchFamilies() {
     const [watchersLoading, setWatchersLoading] = useState(false);
 
     const [dropToDelete, setDropToDelete] = useState<FamilyProduct | null>(null);
+    const [dropToClone, setDropToClone] = useState<FamilyProduct | null>(null);
 
     const openWatchers = async (drop: FamilyProduct) => {
         setWatchersDrop(drop);
@@ -316,6 +319,17 @@ export default function MerchFamilies() {
                     )}
                     {canUpdate && (
                         <ButtonComponent
+                            variant="neutral"
+                            size="sm"
+                            onClick={() => setDropToClone(drop)}
+                            title={t("merch.cloneCollection")}
+                            aria-label={t("merch.cloneCollection")}
+                        >
+                            <FontAwesomeIcon icon={faClone} className="w-4 h-4" />
+                        </ButtonComponent>
+                    )}
+                    {canUpdate && (
+                        <ButtonComponent
                             variant="primary"
                             size="sm"
                             onClick={() => startEdit(drop)}
@@ -385,6 +399,14 @@ export default function MerchFamilies() {
                             title={t("merch.manageWatchers")}
                             aria-label={t("merch.manageWatchers")}
                         ><FontAwesomeIcon icon={faBell} className="w-3.5 h-3.5" /></button>
+                    )}
+                    {canUpdate && (
+                        <button type="button"
+                            onClick={() => setDropToClone(drop)}
+                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-gray-100 text-gray-600 hover:bg-yambo-green-50 hover:text-yambo-green-700 transition-colors"
+                            title={t("merch.cloneCollection")}
+                            aria-label={t("merch.cloneCollection")}
+                        ><FontAwesomeIcon icon={faClone} className="w-3.5 h-3.5" /></button>
                     )}
                     {canUpdate && (
                         <button type="button"
@@ -506,66 +528,24 @@ export default function MerchFamilies() {
                                 }}
                             />
                         </div>
-                        {/* Role access configuration */}
-                        {form.projectIds.length > 0 && (
-                            <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-                                <label className="block text-sm font-medium text-gray-600 mb-3">
-                                    {t("merch.roleAccessLabel")}
-                                </label>
-                                <div className="space-y-3">
-                                    {form.projectIds.map((pid) => {
-                                        const project = projects.find((p) => p.id === pid);
-                                        const projectName = project?.name || pid;
-                                        const roles = ["MONITOR", "COORDINATOR", "PARENT"] as const;
-                                        const roleLabels: Record<string, string> = {
-                                            MONITOR: t("merch.roleMonitor"),
-                                            COORDINATOR: t("merch.roleCoordinator"),
-                                            PARENT: t("merch.roleParent"),
-                                        };
-                                        return (
-                                            <div key={pid} className="bg-white border border-gray-200 rounded p-3">
-                                                <div className="font-medium text-sm text-gray-700 mb-2">
-                                                    {projectName}
-                                                </div>
-                                                <div className="flex flex-wrap gap-3">
-                                                    {roles.map((role) => {
-                                                        const isChecked = form.roleAccess.some(
-                                                            (ra) => ra.projectId === pid && ra.role === role
-                                                        );
-                                                        return (
-                                                            <label key={role} className="flex items-center gap-1.5 text-sm cursor-pointer">
-                                                                <input
-                                                                    type="checkbox"
-                                                                    checked={isChecked}
-                                                                    onChange={() => {
-                                                                        setForm((prev) => {
-                                                                            const filtered = prev.roleAccess.filter(
-                                                                                (ra) => !(ra.projectId === pid && ra.role === role)
-                                                                            );
-                                                                            if (!isChecked) {
-                                                                                return {
-                                                                                    ...prev,
-                                                                                    roleAccess: [...filtered, { projectId: pid, role }],
-                                                                                };
-                                                                            }
-                                                                            return { ...prev, roleAccess: filtered };
-                                                                        });
-                                                                    }}
-                                                                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                                                                />
-                                                                {roleLabels[role] || role}
-                                                            </label>
-                                                        );
-                                                    })}
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        )}
+                        <RoleAccessFields
+                            projectIds={form.projectIds}
+                            projects={projects}
+                            value={form.roleAccess}
+                            onChange={(roleAccess) => setForm((prev) => ({ ...prev, roleAccess }))}
+                        />
                     </div>
                 </Modal>
+
+                <CloneCollectionModal
+                    source={dropToClone}
+                    projects={projects}
+                    onClose={() => setDropToClone(null)}
+                    onCloned={async () => {
+                        setDropToClone(null);
+                        await loadData();
+                    }}
+                />
 
                 {/* Watchers modal */}
                 <Modal

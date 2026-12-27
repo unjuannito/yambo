@@ -60,9 +60,15 @@ export enum FamilyProductStatus {
     TO_BE_DELIVERED = 'TO_BE_DELIVERED',
     DELIVERED = 'DELIVERED',
     CANCELED = 'CANCELED',
+    DRAFT = 'DRAFT',
 }
 
 export const FAMILY_PRODUCT_STATUS_CONFIG = {
+    DRAFT: {
+        label: "Borrador",
+        shortLabel: "Borrador",
+        className: "bg-gray-100 text-gray-700"
+    },
     OPEN: {
         label: "Abierto",
         shortLabel: "Abierto",
@@ -96,6 +102,7 @@ export const FAMILY_PRODUCT_STATUS_CONFIG = {
 } as const;
 
 export const FAMILY_PRODUCT_WORKFLOW_TRANSITIONS: Record<FamilyProductStatus, FamilyProductStatus[]> = {
+    [FamilyProductStatus.DRAFT]: [FamilyProductStatus.OPEN],
     [FamilyProductStatus.OPEN]: [FamilyProductStatus.ORDER_CLOSED, FamilyProductStatus.CANCELED],
     [FamilyProductStatus.ORDER_CLOSED]: [FamilyProductStatus.PENDING_FABRICATION, FamilyProductStatus.CANCELED],
     [FamilyProductStatus.PENDING_FABRICATION]: [FamilyProductStatus.TO_BE_DELIVERED, FamilyProductStatus.CANCELED],
