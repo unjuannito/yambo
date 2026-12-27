@@ -10,6 +10,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -51,6 +53,64 @@ public class UploadedFileService {
                 saved.getId(), saved.getOriginalName(), currentUser.getId());
 
         return saved;
+    }
+
+    /**
+     * Duplicates the file behind an "/uploads/..." url (disk copy + new tracking record owned
+     * by the current user) and returns the url of the copy. Urls that do not point to one of our
+     * tracked uploads (external links, unknown files) are returned unchanged.
+     * If the surrounding transaction rolls back, the copied file is removed from disk.
+     */
+    @Transactional
+    public String duplicateByUrl(String url) {
+        if (url == null || !url.startsWith(UPLOADS_PREFIX)) {
+            return url;
+        }
+        String storedName = url.substring(UPLOADS_PREFIX.length());
+        UploadedFile original = uploadedFileRepository.findByStoredName(storedName).orElse(null);
+        if (original == null) {
+            return url;
+        }
+
+        User currentUser = authService.getCurrentUser(true);
+        String newStoredName;
+        try {
+            newStoredName = fileStorageService.copy(storedName);
+        } catch (ResourceNotFoundException e) {
+            // The record exists but the file is gone from disk: nothing to duplicate, and the image
+            // was already broken in the original. Do not block the whole clone because of it.
+            log.warn("Cannot duplicate {}: file missing on disk, keeping the original url", storedName);
+            return url;
+        }
+        removeFromDiskIfRolledBack(newStoredName);
+
+        uploadedFileRepository.save(UploadedFile.builder()
+                .originalName(original.getOriginalName())
+                .storedName(newStoredName)
+                .contentType(original.getContentType())
+                .size(original.getSize())
+                .url(UPLOADS_PREFIX + newStoredName)
+                .uploadedBy(currentUser)
+                .build());
+        return UPLOADS_PREFIX + newStoredName;
+    }
+
+    private void removeFromDiskIfRolledBack(String storedName) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    try {
+                        fileStorageService.delete(storedName);
+                    } catch (Exception e) {
+                        log.error("Failed to remove copied file after rollback: {}", storedName, e);
+                    }
+                }
+            }
+        });
     }
 
     /**

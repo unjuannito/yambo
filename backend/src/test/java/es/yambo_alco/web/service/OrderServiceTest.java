@@ -230,6 +230,42 @@ class OrderServiceTest {
     }
 
     @Test
+    void createOrder_WhenCollectionIsDraft_ShouldThrowException() {
+        User user = User.builder()
+                .id("USER001")
+                .email("test@test.com")
+                .build();
+
+        FamilyProduct family = FamilyProduct.builder()
+                .id("FAMILY001")
+                .name("Test Family")
+                .startTms(LocalDateTime.now().minusDays(1))
+                .endTms(LocalDateTime.now().plusDays(10))
+                .status(es.yambo_alco.web.model.enums.FamilyProductStatus.DRAFT)
+                .build();
+
+        Product product = Product.builder()
+                .id("PROD001")
+                .name("Test Product")
+                .basePrice(BigDecimal.TEN)
+                .familyProduct(family)
+                .build();
+
+        OrderProduct orderProduct = OrderProduct.builder()
+                .productId("PROD001")
+                .quantity(1)
+                .price(BigDecimal.TEN)
+                .configuration(null)
+                .build();
+
+        when(productRepository.findById("PROD001")).thenReturn(Optional.of(product));
+
+        BadRequestException exception = assertThrows(BadRequestException.class,
+                () -> orderService.createOrder("USER001", List.of(orderProduct)));
+        assertTrue(exception.getMessage().contains("not yet available"));
+    }
+
+        @Test
     void createOrder_WhenUserLacksRequiredProfile_ShouldThrowException() {
         Project otherProject = Project.builder().id("PRJ002").build();
         ProjectGroup otherProjectGroup = ProjectGroup.builder().id("PG002").project(otherProject).build();

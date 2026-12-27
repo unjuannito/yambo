@@ -34,6 +34,27 @@ export interface UpdateFamilyProductRequest {
   roleAccess?: RoleAccess[];
 }
 
+export interface CloneFamilyProductRequest {
+  name: string;
+  startTms: string;
+  endTms: string;
+  /** undefined = los de la colección original */
+  projectIds?: string[];
+  /** undefined = el acceso de la colección original */
+  roleAccess?: RoleAccess[];
+  /** Artículos de la original que se copian */
+  productIds: string[];
+  copyWatchers: boolean;
+}
+
+export interface CollectionProductSummary {
+  id: string;
+  name: string;
+  basePrice: number;
+  active: boolean;
+  imageCount: number;
+}
+
 export class FamilyProductService extends ApiService {
   public async listFamilyProducts(
     page = 0,
@@ -61,6 +82,14 @@ export class FamilyProductService extends ApiService {
 
   public async updateFamilyProduct(id: string, request: UpdateFamilyProductRequest): Promise<FamilyProduct> {
     return await this.put(`/family-products/${id}`, request);
+  }
+
+  public async cloneFamilyProduct(id: string, request: CloneFamilyProductRequest): Promise<FamilyProduct> {
+    return await this.post(`/family-products/${id}/clone`, request);
+  }
+
+  public async listCollectionProducts(id: string): Promise<CollectionProductSummary[]> {
+    return await this.get(`/family-products/${id}/products`);
   }
 
   public async assignProjects(id: string, projectIds: string[]): Promise<FamilyProduct> {

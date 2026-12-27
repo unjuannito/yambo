@@ -234,4 +234,24 @@ public class FileStorageServiceTest {
         assertThat(stored2).startsWith("same_");
         assertThat(stored1).isNotEqualTo(stored2);
     }
+
+    @Test
+    public void copy_ShouldDuplicateFileUnderNewStoredName() throws IOException {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "My Photo.png", "image/png", "pixels".getBytes());
+        String original = fileStorageService.store(file);
+
+        String copy = fileStorageService.copy(original);
+
+        assertThat(copy).isNotEqualTo(original);
+        assertThat(copy).startsWith("my-photo_").endsWith(".png");
+        assertThat(Files.readString(tempDir.resolve(copy))).isEqualTo("pixels");
+        assertThat(Files.exists(tempDir.resolve(original))).isTrue();
+    }
+
+    @Test
+    public void copy_WhenSourceMissing_ShouldThrowNotFound() {
+        assertThatThrownBy(() -> fileStorageService.copy("nope_abcd1234.png"))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
 }

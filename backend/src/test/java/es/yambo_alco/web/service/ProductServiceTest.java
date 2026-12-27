@@ -305,7 +305,7 @@ class ProductServiceTest {
                 .build();
 
         when(authService.getCurrentUser(true)).thenReturn(user);
-        when(productRepository.existsByName(name)).thenReturn(false);
+        when(productRepository.existsByNameAndFamilyProductIsNull(name)).thenReturn(false);
         when(productRepository.save(any(Product.class))).thenReturn(expectedProduct);
 
         // When
@@ -315,7 +315,7 @@ class ProductServiceTest {
         // Then
         assertEquals(expectedProduct, result);
         verify(authService).getCurrentUser(true);
-        verify(productRepository).existsByName(name);
+        verify(productRepository).existsByNameAndFamilyProductIsNull(name);
         verify(productRepository).save(any(Product.class));
     }
 
@@ -330,14 +330,14 @@ class ProductServiceTest {
                 .build();
 
         when(authService.getCurrentUser(true)).thenReturn(user);
-        when(productRepository.existsByName(name)).thenReturn(true);
+        when(productRepository.existsByNameAndFamilyProductIsNull(name)).thenReturn(true);
 
         // When & Then
         BadRequestException exception = assertThrows(BadRequestException.class,
                 () -> productService.createProduct(name, null, BigDecimal.valueOf(10.00), new ArrayList<>(), new ArrayList<>(), null, null));
-        assertEquals("Product name already exists", exception.getMessage());
+        assertEquals("Product name already exists in this collection", exception.getMessage());
         verify(authService).getCurrentUser(true);
-        verify(productRepository).existsByName(name);
+        verify(productRepository).existsByNameAndFamilyProductIsNull(name);
         verify(productRepository, never()).save(any());
     }
 
@@ -360,14 +360,14 @@ class ProductServiceTest {
                 .build();
 
         when(authService.getCurrentUser(true)).thenReturn(user);
-        when(productRepository.existsByName(name)).thenReturn(false);
+        when(productRepository.existsByNameAndFamilyProductIsNull(name)).thenReturn(false);
         when(productRepository.save(any(Product.class))).thenReturn(expectedProduct);
 
         // When & Then
         Product result = productService.createProduct(name, null, BigDecimal.valueOf(10.00), new ArrayList<>(), new ArrayList<>(), null, null);
         assertNotNull(result);
                 verify(authService).getCurrentUser(true);
-                verify(productRepository).existsByName(name);
+                verify(productRepository).existsByNameAndFamilyProductIsNull(name);
                 verify(productRepository).save(any());
         }
 
@@ -399,7 +399,7 @@ class ProductServiceTest {
         when(authService.getCurrentUser(true)).thenReturn(user);
         when(permissionCheck.hasPermission(PermissionResource.PRODUCT, PermissionAction.UPDATE)).thenReturn(false);
         when(permissionCheck.hasPermission(PermissionResource.PRODUCT, PermissionAction.CREATE)).thenReturn(false);
-        when(productRepository.existsByName(newName)).thenReturn(false);
+        when(productRepository.existsByNameAndFamilyProductIsNull(newName)).thenReturn(false);
         when(productRepository.save(any(Product.class))).thenReturn(updatedProduct);
 
         // When
@@ -409,7 +409,7 @@ class ProductServiceTest {
         assertEquals(updatedProduct, result);
         verify(productRepository).findById(productId);
         verify(authService).getCurrentUser(true);
-        verify(productRepository).existsByName(newName);
+        verify(productRepository).existsByNameAndFamilyProductIsNull(newName);
         verify(productRepository).save(any(Product.class));
     }
 
@@ -434,15 +434,15 @@ class ProductServiceTest {
         when(authService.getCurrentUser(true)).thenReturn(user);
         when(permissionCheck.hasPermission(PermissionResource.PRODUCT, PermissionAction.UPDATE)).thenReturn(false);
         when(permissionCheck.hasPermission(PermissionResource.PRODUCT, PermissionAction.CREATE)).thenReturn(false);
-        when(productRepository.existsByName(newName)).thenReturn(true);
+        when(productRepository.existsByNameAndFamilyProductIsNull(newName)).thenReturn(true);
 
         // When & Then
         BadRequestException exception = assertThrows(BadRequestException.class,
                 () -> productService.updateProduct(productId, newName, null, null, null, null, null, null, null));
-        assertEquals("Product name already exists", exception.getMessage());
+        assertEquals("Product name already exists in this collection", exception.getMessage());
         verify(productRepository).findById(productId);
         verify(authService).getCurrentUser(true);
-        verify(productRepository).existsByName(newName);
+        verify(productRepository).existsByNameAndFamilyProductIsNull(newName);
         verify(productRepository, never()).save(any());
     }
 
@@ -482,7 +482,7 @@ class ProductServiceTest {
         assertEquals(updatedProduct, result);
         verify(productRepository).findById(productId);
         verify(authService).getCurrentUser(true);
-        verify(productRepository, never()).existsByName(any());
+        verify(productRepository, never()).existsByNameAndFamilyProductIsNull(any());
         verify(productRepository).save(any(Product.class));
     }
 
@@ -520,7 +520,7 @@ class ProductServiceTest {
         assertEquals(updatedProduct, result);
         verify(productRepository).findById(productId);
         verify(authService).getCurrentUser(true);
-        verify(productRepository, never()).existsByName(any());
+        verify(productRepository, never()).existsByNameAndFamilyProductIsNull(any());
         verify(productRepository).save(any(Product.class));
     }
 
@@ -919,5 +919,62 @@ class ProductServiceTest {
                 .thenReturn(java.util.Map.of("Size", "xl"));
 
         assertTrue(productService.formatOptionMap("{\"Size\":\"xl\"}", null).isEmpty());
+    }
+
+    @Test
+    void createProduct_WhenSameNameInOtherCollection_ShouldBeAllowed() {
+        User user = User.builder().id("U001").profiles(Set.of(Profile.builder().id("ADMIN").build())).build();
+        es.yambo_alco.web.model.FamilyProduct family = es.yambo_alco.web.model.FamilyProduct.builder().id("FAM002").build();
+        when(authService.getCurrentUser(true)).thenReturn(user);
+        when(productRepository.existsByNameAndFamilyProductId("Camiseta", "FAM002")).thenReturn(false);
+        when(familyProductRepository.findById("FAM002")).thenReturn(Optional.of(family));
+        when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Product result = productService.createProduct("Camiseta", "FAM002", BigDecimal.TEN, new ArrayList<>(), new ArrayList<>(), null, null);
+
+        assertEquals("Camiseta", result.getName());
+        verify(productRepository).existsByNameAndFamilyProductId("Camiseta", "FAM002");
+        verify(productRepository, never()).existsByNameAndFamilyProductIsNull(any());
+    }
+
+    @Test
+    void createProduct_WhenNameExistsInSameCollection_ShouldThrow() {
+        User user = User.builder().id("U001").profiles(Set.of(Profile.builder().id("ADMIN").build())).build();
+        when(authService.getCurrentUser(true)).thenReturn(user);
+        when(productRepository.existsByNameAndFamilyProductId("Camiseta", "FAM002")).thenReturn(true);
+
+        BadRequestException ex = assertThrows(BadRequestException.class, () ->
+                productService.createProduct("Camiseta", "FAM002", BigDecimal.TEN, new ArrayList<>(), new ArrayList<>(), null, null));
+        assertEquals("Product name already exists in this collection", ex.getMessage());
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    void updateProduct_WhenMovedToCollectionWithSameName_ShouldThrow() {
+        es.yambo_alco.web.model.FamilyProduct from = es.yambo_alco.web.model.FamilyProduct.builder().id("FAM001").build();
+        Product existing = Product.builder().id("P001").name("Camiseta").familyProduct(from).build();
+        User user = User.builder().id("U001").profiles(Set.of(Profile.builder().id("ADMIN").build())).build();
+        when(productRepository.findById("P001")).thenReturn(Optional.of(existing));
+        when(authService.getCurrentUser(true)).thenReturn(user);
+        when(productRepository.existsByNameAndFamilyProductId("Camiseta", "FAM002")).thenReturn(true);
+
+        assertThrows(BadRequestException.class, () ->
+                productService.updateProduct("P001", null, null, null, null, null, "FAM002", null, null));
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    void getProduct_WhenCollectionIsDraft_ShouldBeHiddenFromNonAdmins() {
+        es.yambo_alco.web.model.FamilyProduct draft = es.yambo_alco.web.model.FamilyProduct.builder()
+                .id("FAM003").status(es.yambo_alco.web.model.enums.FamilyProductStatus.DRAFT).build();
+        Product product = Product.builder().id("P009").name("Gorra").familyProduct(draft).build();
+        User user = User.builder().id("U001").profiles(Set.of()).build();
+        when(productRepository.findById("P009")).thenReturn(Optional.of(product));
+        when(authService.getCurrentUser(true)).thenReturn(user);
+        when(permissionCheck.hasPermission(PermissionResource.PRODUCT, PermissionAction.UPDATE)).thenReturn(false);
+        when(permissionCheck.hasPermission(PermissionResource.PRODUCT, PermissionAction.CREATE)).thenReturn(false);
+
+        assertThrows(es.yambo_alco.web.exception.ResourceNotFoundException.class,
+                () -> productService.getProductById("P009"));
     }
 }
