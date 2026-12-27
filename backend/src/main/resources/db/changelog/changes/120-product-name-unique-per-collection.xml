@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Issue #144: el nombre del artículo pasa de único global a único por colección,
+         para poder clonar una colección conservando los nombres de sus artículos. -->
+    <changeSet id="120-product-name-unique-per-collection" author="cabrasky">
+        <dropUniqueConstraint tableName="product" constraintName="uk_product_name"/>
+        <addUniqueConstraint tableName="product"
+                             columnNames="family_product_id, name"
+                             constraintName="uk_product_family_name"/>
+        <rollback>
+            <dropUniqueConstraint tableName="product" constraintName="uk_product_family_name"/>
+            <addUniqueConstraint tableName="product" columnNames="name" constraintName="uk_product_name"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

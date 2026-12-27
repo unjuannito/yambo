@@ -4,11 +4,15 @@ import es.yambo_alco.web.exception.BadRequestException;
 import es.yambo_alco.web.exception.ResourceNotFoundException;
 import es.yambo_alco.web.model.FamilyProduct;
 import es.yambo_alco.web.model.FamilyProductRoleAccess;
+import es.yambo_alco.web.model.FamilyProductWatcher;
+import es.yambo_alco.web.model.Product;
 import es.yambo_alco.web.model.Project;
 import es.yambo_alco.web.model.User;
 import es.yambo_alco.web.model.enums.FamilyProductStatus;
 import es.yambo_alco.web.service.OrderService.PendingOrderEmail;
 import es.yambo_alco.web.repository.FamilyProductRepository;
+import es.yambo_alco.web.repository.FamilyProductWatcherRepository;
+import es.yambo_alco.web.repository.ProductRepository;
 import es.yambo_alco.web.repository.ProjectRepository;
 import es.yambo_alco.web.repository.spec.FamilyProductSpecifications;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +38,9 @@ public class FamilyProductService {
     private final ProjectRepository projectRepository;
     private final OrderService orderService;
     private final BatchEmailService batchEmailService;
+    private final ProductRepository productRepository;
+    private final FamilyProductWatcherRepository familyProductWatcherRepository;
+    private final UploadedFileService uploadedFileService;
 
     public record FamilyProductUpdateResult(FamilyProduct familyProduct, List<PendingOrderEmail> pendingEmails) {}
 
@@ -61,6 +68,98 @@ public class FamilyProductService {
                 .build();
 
         return familyProductRepository.save(familyProduct);
+    }
+
+    /**
+     * Clona una colección como BORRADOR (issue #144). Todo en una transacción: si algo falla no
+     * queda ni la colección ni los artículos ni las imágenes duplicadas.
+     *
+     * @param projectIds proyectos de la copia; {@code null} = los de la original
+     * @param roleAccess acceso por roles de la copia; {@code null} = el de la original
+     * @param productIds artículos de la original que se copian (cada uno debe pertenecer a ella)
+     * @param copyWatchers si se copian también los watchers
+     */
+    @Transactional
+    public FamilyProduct cloneFamilyProduct(@NonNull String sourceId, @NonNull String name,
+            @NonNull LocalDateTime startTms, @NonNull LocalDateTime endTms,
+            Set<String> projectIds, Set<FamilyProductRoleAccess> roleAccess,
+            Set<String> productIds, boolean copyWatchers) {
+        FamilyProduct source = getFamilyProductById(sourceId);
+
+        String newName = name.trim();
+        if (newName.isEmpty()) {
+            throw new BadRequestException("Name is required");
+        }
+        if (familyProductRepository.existsByName(newName)) {
+            throw new BadRequestException("Family product name already exists");
+        }
+        if (startTms.isAfter(endTms)) {
+            throw new BadRequestException("Start date must be before end date");
+        }
+        if (!endTms.isAfter(LocalDateTime.now())) {
+            throw new BadRequestException("End date must be in the future");
+        }
+
+        List<Product> sourceProducts = productRepository.findByFamilyProductIdOrderByNameAsc(sourceId);
+        Set<String> wanted = productIds != null ? productIds : Set.of();
+        Set<String> sourceProductIds = new HashSet<>();
+        sourceProducts.forEach(p -> sourceProductIds.add(p.getId()));
+        if (!sourceProductIds.containsAll(wanted)) {
+            throw new BadRequestException("Some products do not belong to the collection being cloned");
+        }
+
+        Set<Project> projects = projectIds != null ? resolveProjects(projectIds)
+                : (source.getProjects() != null ? new HashSet<>(source.getProjects()) : new HashSet<>());
+        Set<FamilyProductRoleAccess> access = roleAccess != null ? roleAccess
+                : (source.getRoleAccess() != null ? new HashSet<>(source.getRoleAccess()) : new HashSet<>());
+
+        FamilyProduct copy = familyProductRepository.save(FamilyProduct.builder()
+                .name(newName)
+                .startTms(startTms)
+                .endTms(endTms)
+                .status(FamilyProductStatus.DRAFT)
+                .projects(projects)
+                .roleAccess(new HashSet<>(access))
+                .build());
+
+        for (Product original : sourceProducts) {
+            if (!wanted.contains(original.getId())) {
+                continue;
+            }
+            List<String> images = new ArrayList<>();
+            for (String url : original.getImages() != null ? original.getImages() : List.<String>of()) {
+                images.add(uploadedFileService.duplicateByUrl(url));
+            }
+            Product clone = Product.builder()
+                    .name(original.getName())
+                    .projectId(original.getProjectId())
+                    .active(original.isActive())
+                    .basePrice(original.getBasePrice())
+                    .optionsJson(original.getOptionsJson())
+                    .description(original.getDescription())
+                    .shortDescription(original.getShortDescription())
+                    .familyProduct(copy)
+                    .build();
+            clone.setImages(images);
+            productRepository.save(clone);
+        }
+
+        if (copyWatchers) {
+            for (FamilyProductWatcher watcher : familyProductWatcherRepository.findByFamilyProductId(sourceId)) {
+                familyProductWatcherRepository.save(FamilyProductWatcher.builder()
+                        .familyProductId(copy.getId())
+                        .email(watcher.getEmail())
+                        .userId(watcher.getUserId())
+                        .build());
+            }
+        }
+
+        return copy;
+    }
+
+    public List<Product> listProductsOfFamily(@NonNull String familyProductId) {
+        getFamilyProductById(familyProductId);
+        return productRepository.findByFamilyProductIdOrderByNameAsc(familyProductId);
     }
 
     public FamilyProduct getFamilyProductById(@NonNull String id) {
@@ -256,6 +355,7 @@ public class FamilyProductService {
             case ORDER_CLOSED -> to == FamilyProductStatus.PENDING_FABRICATION || to == FamilyProductStatus.CANCELED;
             case PENDING_FABRICATION -> to == FamilyProductStatus.TO_BE_DELIVERED || to == FamilyProductStatus.CANCELED;
             case TO_BE_DELIVERED -> to == FamilyProductStatus.DELIVERED || to == FamilyProductStatus.CANCELED;
+            case DRAFT -> to == FamilyProductStatus.OPEN;
             case DELIVERED, CANCELED -> false;
         };
 

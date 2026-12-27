@@ -90,8 +90,10 @@ public class ProductService {
         authService.getCurrentUser(true);
         // TODO: check if user can create in this family
 
-        if (productRepository.existsByName(name)) {
-            throw new BadRequestException("Product name already exists");
+        String targetFamilyId = familyProductId != null && !familyProductId.trim().isEmpty()
+                ? familyProductId.trim() : null;
+        if (nameTaken(name, targetFamilyId)) {
+            throw new BadRequestException("Product name already exists in this collection");
         }
 
         FamilyProduct familyProduct = null;
@@ -119,10 +121,20 @@ public class ProductService {
         Product product = getProductById(productId);
         // TODO: check if user can update
 
-        if (name != null && !name.trim().isEmpty()) {
-            if (!name.equals(product.getName()) && productRepository.existsByName(name)) {
-                throw new BadRequestException("Product name already exists");
+        String currentFamilyId = product.getFamilyProduct() != null ? product.getFamilyProduct().getId() : null;
+        String targetFamilyId = familyProductId != null
+                ? (familyProductId.trim().isEmpty() ? null : familyProductId.trim())
+                : currentFamilyId;
+        boolean renaming = name != null && !name.trim().isEmpty() && !name.equals(product.getName());
+        boolean moving = !java.util.Objects.equals(targetFamilyId, currentFamilyId);
+        if (renaming || moving) {
+            String effectiveName = renaming ? name : product.getName();
+            if (nameTaken(effectiveName, targetFamilyId)) {
+                throw new BadRequestException("Product name already exists in this collection");
             }
+        }
+
+        if (name != null && !name.trim().isEmpty()) {
             product.setName(name.trim());
         }
 
@@ -179,6 +191,13 @@ public class ProductService {
         return productRepository.findAll(spec, pageable);
     }
 
+    /** Los nombres de artículo son únicos dentro de cada colección (y entre los artículos sin colección). */
+    private boolean nameTaken(String name, String familyProductId) {
+        return familyProductId == null
+                ? productRepository.existsByNameAndFamilyProductIsNull(name)
+                : productRepository.existsByNameAndFamilyProductId(name, familyProductId);
+    }
+
     private void checkAccess(Product product) {
         User user = authService.getCurrentUser(true);
 
@@ -187,6 +206,10 @@ public class ProductService {
         }
 
         FamilyProduct fp = product.getFamilyProduct();
+
+        if (fp.getStatus() == es.yambo_alco.web.model.enums.FamilyProductStatus.DRAFT) {
+            throw new ResourceNotFoundException("Product not found");
+        }
 
         if (!FamilyProductRoleAccess.userHasAccess(user, fp.getRoleAccess())) {
             throw new ResourceNotFoundException("Product not found");
