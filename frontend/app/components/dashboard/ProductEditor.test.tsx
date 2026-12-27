@@ -123,10 +123,15 @@ vi.mock('~/components/common/forms/ButtonComponent', () => ({
     ),
 }));
 
+const fillName = (name = 'Camiseta nueva') => {
+    fireEvent.change(screen.getByLabelText('Nombre del Producto'), { target: { value: name } });
+    fireEvent.change(screen.getByLabelText('Colección'), { target: { value: 'fam-1' } });
+};
+
 describe('ProductEditor', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        vi.mocked(familyProductService.listFamilyProducts).mockResolvedValue({ content: [] } as any);
+        vi.mocked(familyProductService.listFamilyProducts).mockResolvedValue({ content: [{ id: 'fam-1', name: 'Sudaderas 2027', status: 'OPEN' }] } as any);
         vi.mocked(productService.getAllProducts).mockResolvedValue({ content: [] } as any);
     });
 
@@ -161,6 +166,7 @@ describe('ProductEditor', () => {
             expect(screen.getByText('Crear Nuevo Producto')).toBeInTheDocument();
         });
 
+        fillName();
         fireEvent.click(screen.getByText('Crear Producto'));
 
         await waitFor(() => {
@@ -175,7 +181,7 @@ describe('ProductEditor', () => {
             id: 'prod-123',
             name: 'Producto',
             projectId: null,
-            familyProductId: null,
+            familyProductId: 'fam-1',
             active: true,
             basePrice: 15,
             options: [],
@@ -195,8 +201,10 @@ describe('ProductEditor', () => {
         await waitFor(() => {
             expect(productService.updateProduct).toHaveBeenCalledWith('prod-123', expect.objectContaining({
                 name: 'Producto',
-                description: 'desc',
-                familyProductId: undefined,
+                familyProductId: 'fam-1',
+                content: expect.objectContaining({
+                    sections: [expect.objectContaining({ type: 'description', markdown: 'desc', enabled: true })],
+                }),
             }));
             expect(toast.success).toHaveBeenCalledWith('Producto actualizado exitosamente');
             expect(navigateMock).toHaveBeenCalledWith('/mi-espacio/articulos/prod-123');
@@ -212,6 +220,7 @@ describe('ProductEditor', () => {
             expect(screen.getByText('Crear Nuevo Producto')).toBeInTheDocument();
         });
 
+        fillName();
         fireEvent.click(screen.getByText('Crear Producto'));
 
         await waitFor(() => {
@@ -227,7 +236,7 @@ describe('ProductEditor', () => {
             id: 'prod-123',
             name: 'Producto',
             projectId: null,
-            familyProductId: null,
+            familyProductId: 'fam-1',
             active: true,
             basePrice: 15,
             options: [],
@@ -270,6 +279,7 @@ describe('ProductEditor', () => {
             expect(screen.getByLabelText('Precio adicional (€)')).toBeInTheDocument();
         });
 
+        fillName();
         fireEvent.click(screen.getByText('Crear Producto'));
 
         await waitFor(() => {
@@ -296,5 +306,95 @@ describe('ProductEditor', () => {
         });
 
         expect(navigateMock).toHaveBeenCalledWith('/mi-espacio/articulos');
+    });
+
+    it('does not create a product without a name', async () => {
+        render(<ProductEditor mode="create" />);
+        await waitFor(() => expect(screen.getByText('Crear Nuevo Producto')).toBeInTheDocument());
+
+        fireEvent.click(screen.getByText('Crear Producto'));
+
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('El nombre del artículo es obligatorio'));
+        expect(productService.createProduct).not.toHaveBeenCalled();
+    });
+
+    it('starts a new product with only the description section (no size guide)', async () => {
+        vi.mocked(productService.createProduct).mockResolvedValue({ id: 'new-id' } as any);
+        render(<ProductEditor mode="create" />);
+        await waitFor(() => expect(screen.getByText('Crear Nuevo Producto')).toBeInTheDocument());
+
+        expect(screen.getByText('+ Guía de tallas')).toBeInTheDocument();
+        fillName();
+        fireEvent.click(screen.getByText('Crear Producto'));
+
+        await waitFor(() => expect(productService.createProduct).toHaveBeenCalled());
+        const sent = vi.mocked(productService.createProduct).mock.calls[0][0] as any;
+        expect(sent.content.sections.map((sec: any) => sec.type)).toEqual(['description']);
+        expect(sent.content.features).toEqual([]);
+    });
+
+    it('adds a size guide with the table template, a custom section and features', async () => {
+        vi.mocked(productService.createProduct).mockResolvedValue({ id: 'new-id' } as any);
+        render(<ProductEditor mode="create" />);
+        await waitFor(() => expect(screen.getByText('Crear Nuevo Producto')).toBeInTheDocument());
+
+        fireEvent.click(screen.getByText('+ Guía de tallas'));
+        expect(screen.queryByText('+ Guía de tallas')).not.toBeInTheDocument(); // solo una guía por artículo
+        fireEvent.click(screen.getByText('Insertar tabla de tallas'));
+        fireEvent.click(screen.getByText('+ Sección libre'));
+
+        fireEvent.click(screen.getByText('Añadir'));
+        fireEvent.change(screen.getByLabelText('Texto de la característica'), { target: { value: 'Unisex' } });
+        fireEvent.change(screen.getByLabelText('Icono'), { target: { value: 'users' } });
+
+        fillName();
+        fireEvent.click(screen.getByText('Crear Producto'));
+
+        await waitFor(() => expect(productService.createProduct).toHaveBeenCalled());
+        const sent = vi.mocked(productService.createProduct).mock.calls[0][0] as any;
+        expect(sent.content.sections.map((sec: any) => sec.type)).toEqual(['description', 'sizeGuide', 'custom']);
+        expect(sent.content.sections[1].markdown).toContain('| Medida | S | M | L |');
+        expect(sent.content.features).toEqual([{ icon: 'users', label: 'Unisex' }]);
+    });
+
+    it('keeps a hidden section in the payload with enabled=false, and can remove it', async () => {
+        vi.mocked(productService.getProductById).mockResolvedValue({
+            id: 'prod-9', name: 'Gorra', projectId: null, familyProductId: 'fam-1', active: true, basePrice: 5,
+            options: [], images: [],
+            content: {
+                version: 1, features: [],
+                sections: [
+                    { id: 'd', type: 'description', title: 'Descripción', enabled: true, markdown: 'hola' },
+                    { id: 's', type: 'sizeGuide', title: 'Guía de tallas', enabled: true, markdown: '| a |' },
+                ],
+            },
+        } as any);
+        vi.mocked(productService.updateProduct).mockResolvedValue({} as any);
+        render(<ProductEditor mode="edit" productId="prod-9" />);
+        await waitFor(() => expect(screen.getByText('Editar Producto')).toBeInTheDocument());
+
+        // Ocultar la guía (segundo interruptor «Mostrar en la ficha»)
+        fireEvent.click(screen.getAllByLabelText('Mostrar en la ficha')[1]);
+        expect(screen.getByText(/Sección oculta/)).toBeInTheDocument();
+        fireEvent.click(screen.getByText('Guardar Cambios'));
+
+        await waitFor(() => expect(productService.updateProduct).toHaveBeenCalled());
+        const sent = vi.mocked(productService.updateProduct).mock.calls[0][1] as any;
+        expect(sent.content.sections[1]).toEqual(expect.objectContaining({ type: 'sizeGuide', enabled: false, markdown: '| a |' }));
+
+        // Eliminarla del todo
+        fireEvent.click(screen.getAllByTitle('Eliminar sección')[1]);
+        expect(screen.getByText('+ Guía de tallas')).toBeInTheDocument();
+    });
+
+    it('requires a collection (the database does not accept products without one)', async () => {
+        render(<ProductEditor mode="create" />);
+        await waitFor(() => expect(screen.getByText('Crear Nuevo Producto')).toBeInTheDocument());
+
+        fireEvent.change(screen.getByLabelText('Nombre del Producto'), { target: { value: 'Sin colección' } });
+        fireEvent.click(screen.getByText('Crear Producto'));
+
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Elige la colección del artículo: es obligatoria'));
+        expect(productService.createProduct).not.toHaveBeenCalled();
     });
 });

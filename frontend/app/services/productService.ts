@@ -38,6 +38,29 @@ export interface OptionCondition {
   then?: "show" | "hide" | "enable" | "disable"
 }
 
+export type ProductSectionType = "description" | "sizeGuide" | "custom";
+
+export interface ProductFeature {
+    icon: string;
+    label: string;
+}
+
+export interface ProductSection {
+    id: string;
+    type: ProductSectionType;
+    title: string;
+    /** Una sección deshabilitada se conserva pero no se muestra en la ficha. */
+    enabled: boolean;
+    markdown: string;
+}
+
+/** Contenido de la ficha: características destacadas y secciones configurables. */
+export interface ProductContent {
+    version: number;
+    features: ProductFeature[];
+    sections: ProductSection[];
+}
+
 export interface Product {
     id: string;
     name: string;
@@ -49,6 +72,7 @@ export interface Product {
     images?: string[];
     description?: string;
     shortDescription?: string;
+    content?: ProductContent;
 }
 
 export interface CreateProductRequest {
@@ -60,6 +84,7 @@ export interface CreateProductRequest {
     images?: string[];
     description?: string;
     shortDescription?: string;
+    content?: ProductContent;
 }
 
 export interface UpdateProductRequest {
@@ -72,6 +97,7 @@ export interface UpdateProductRequest {
     projectId?: string;
     description?: string;
     shortDescription?: string;
+    content?: ProductContent;
 }
 
 export class ProductService extends ApiService {
