@@ -7,6 +7,7 @@ import es.yambo_alco.web.model.FamilyProduct;
 import es.yambo_alco.web.model.FamilyProductRoleAccess;
 import es.yambo_alco.web.model.OptionValue;
 import es.yambo_alco.web.model.Product;
+import es.yambo_alco.web.model.ProductContent;
 import es.yambo_alco.web.model.ProductOption;
 import es.yambo_alco.web.model.User;
 import es.yambo_alco.web.model.enums.PermissionAction;
@@ -87,6 +88,12 @@ public class ProductService {
 
     public Product createProduct(@NonNull String name, String familyProductId, @NonNull BigDecimal basePrice,
             List<ProductOption> options, List<String> images, String description, String shortDescription) {
+        return createProduct(name, familyProductId, basePrice, options, images, description, shortDescription, null);
+    }
+
+    public Product createProduct(@NonNull String name, String familyProductId, @NonNull BigDecimal basePrice,
+            List<ProductOption> options, List<String> images, String description, String shortDescription,
+            ProductContent content) {
         authService.getCurrentUser(true);
         // TODO: check if user can create in this family
 
@@ -112,12 +119,22 @@ public class ProductService {
                 .description(description)
                 .shortDescription(shortDescription)
                 .build();
+        if (content != null) {
+            product.setContent(content);
+        }
 
         return productRepository.save(product);
     }
 
     public Product updateProduct(@NonNull String productId, String name, Boolean active, List<String> images,
             List<ProductOption> options, BigDecimal basePrice, String familyProductId, String description, String shortDescription) {
+        return updateProduct(productId, name, active, images, options, basePrice, familyProductId, description,
+                shortDescription, null);
+    }
+
+    public Product updateProduct(@NonNull String productId, String name, Boolean active, List<String> images,
+            List<ProductOption> options, BigDecimal basePrice, String familyProductId, String description,
+            String shortDescription, ProductContent content) {
         Product product = getProductById(productId);
         // TODO: check if user can update
 
@@ -171,6 +188,11 @@ public class ProductService {
 
         if (shortDescription != null) {
             product.setShortDescription(shortDescription);
+        }
+
+        // El contenido estructurado manda sobre `description` (que pasa a ser su copia).
+        if (content != null) {
+            product.setContent(content);
         }
 
         return productRepository.save(product);

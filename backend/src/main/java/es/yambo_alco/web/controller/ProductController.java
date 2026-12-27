@@ -1,6 +1,7 @@
 package es.yambo_alco.web.controller;
 
 import es.yambo_alco.web.model.Product;
+import es.yambo_alco.web.model.ProductContent;
 import es.yambo_alco.web.model.ProductOption;
 import es.yambo_alco.web.service.ProductService;
 import jakarta.validation.Valid;
@@ -36,7 +37,8 @@ public class ProductController {
                 request.getOptions(),
                 request.getImages(),
                 request.getDescription(),
-                request.getShortDescription());
+                request.getShortDescription(),
+                request.getContent());
         return ResponseEntity.status(HttpStatus.CREATED).body(new ProductResponse(product));
     }
 
@@ -77,7 +79,8 @@ public class ProductController {
                 basePrice,
                 request.getFamilyProductId(),
                 request.getDescription(),
-                request.getShortDescription());
+                request.getShortDescription(),
+                request.getContent());
         return ResponseEntity.ok(new ProductResponse(product));
     }
 
@@ -104,6 +107,9 @@ public class ProductController {
 
         private String description;
         private String shortDescription;
+
+        /** Contenido de la ficha (características y secciones). Sustituye a `description` si se envía. */
+        private ProductContent content;
     }
 
     @Data
@@ -116,6 +122,7 @@ public class ProductController {
         private String familyProductId;
         private String description;
         private String shortDescription;
+        private ProductContent content;
     }
 
     @Data
@@ -129,6 +136,7 @@ public class ProductController {
         private List<String> images;
         private String description;
         private String shortDescription;
+        private ProductContent content;
 
         public ProductResponse(Product product) {
             this.id = product.getId();
@@ -140,6 +148,7 @@ public class ProductController {
             this.images = product.getImages();
             this.description = product.getDescription();
             this.shortDescription = product.getShortDescription();
+            this.content = product.getContent();
         }
     }
 

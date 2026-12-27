@@ -2,7 +2,9 @@ package es.yambo_alco.web.controller;
 
 import es.yambo_alco.web.config.TestSecurityConfig;
 import es.yambo_alco.web.model.Product;
+import es.yambo_alco.web.model.ProductContent;
 import es.yambo_alco.web.model.ProductOption;
+import org.mockito.ArgumentCaptor;
 import es.yambo_alco.web.service.ProductService;
 import es.yambo_alco.web.util.PermissionCheckService;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +25,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -62,7 +65,7 @@ class ProductControllerTest {
                 .images(List.of("img.png"))
                 .build();
 
-        when(productService.createProduct(eq("Merch 1"), eq("FAM001"), eq(BigDecimal.TEN), any(), any(), any(), any()))
+        when(productService.createProduct(eq("Merch 1"), eq("FAM001"), eq(BigDecimal.TEN), any(), any(), any(), any(), any()))
                 .thenReturn(product);
 
         String payload = """
@@ -131,7 +134,7 @@ class ProductControllerTest {
                 .basePrice(BigDecimal.valueOf(12))
                 .build();
 
-        when(productService.updateProduct(eq("PROD001"), eq("Merch Updated"), eq(false), any(), any(), eq(BigDecimal.valueOf(12)), eq(null), any(), any()))
+        when(productService.updateProduct(eq("PROD001"), eq("Merch Updated"), eq(false), any(), any(), eq(BigDecimal.valueOf(12)), eq(null), any(), any(), any()))
                 .thenReturn(product);
 
         String payload = """
@@ -156,5 +159,39 @@ class ProductControllerTest {
     void deleteProduct_WithPermission_ShouldReturnNoContent() throws Exception {
         mockMvc.perform(delete("/products/PROD001"))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @WithMockUser
+    void createProduct_WithContent_ShouldPassContentAndReturnIt() throws Exception {
+        Product product = Product.builder().id("PROD002").name("Con ficha").active(true)
+                .basePrice(BigDecimal.TEN).options(List.of()).build();
+        product.setContent(ProductContent.builder()
+                .features(List.of(new ProductContent.Feature("users", "Unisex")))
+                .sections(List.of(ProductContent.Section.builder().type("sizeGuide").markdown("| a |").build()))
+                .build());
+        when(productService.createProduct(eq("Con ficha"), eq(null), eq(BigDecimal.TEN), any(), any(), any(), any(), any()))
+                .thenReturn(product);
+
+        String payload = """
+                {
+                    "name": "Con ficha",
+                    "basePrice": 10,
+                    "content": {
+                        "features": [{"icon": "users", "label": "Unisex"}],
+                        "sections": [{"type": "sizeGuide", "title": "Guía de tallas", "enabled": true, "markdown": "| a |"}]
+                    }
+                }
+                """;
+
+        mockMvc.perform(post("/products").contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.content.features[0].label").value("Unisex"))
+                .andExpect(jsonPath("$.content.sections[0].type").value("sizeGuide"));
+
+        ArgumentCaptor<ProductContent> captor = ArgumentCaptor.forClass(ProductContent.class);
+        verify(productService).createProduct(eq("Con ficha"), eq(null), eq(BigDecimal.TEN), any(), any(), any(), any(), captor.capture());
+        org.junit.jupiter.api.Assertions.assertEquals("Unisex", captor.getValue().getFeatures().get(0).getLabel());
+        org.junit.jupiter.api.Assertions.assertEquals("sizeGuide", captor.getValue().getSections().get(0).getType());
     }
 }

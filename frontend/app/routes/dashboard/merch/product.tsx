@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "~/i18n/config";
 import { useParams, useNavigate, Link } from "react-router";
@@ -10,9 +10,11 @@ import ButtonComponent from "~/components/common/forms/ButtonComponent";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     faArrowLeft, faLock, faTruckFast, faBan, faClock, faChevronRight, faChevronLeft, faCalendarDays,
-    faMagnifyingGlassPlus, faShirt, faCartShopping, faFileLines, faRulerCombined,
+    faMagnifyingGlassPlus, faShirt, faCartShopping, faFileLines, faRulerCombined, faCheck, faCircleInfo,
 } from "@fortawesome/free-solid-svg-icons";
 import { transposeMarkdownTable } from "~/utils/markdownTable";
+import { FEATURE_ICONS, firstParagraph, resolveContent, visibleSections } from "~/utils/productContent";
+import type { ProductSection } from "~/services/productService";
 import { orderAvailability, type OrderBlockReason } from "~/utils/collectionPhase";
 import ProductOptionsFields from "~/components/common/forms/ProductOptionsFields";
 import { calculateProductPrice } from "~/utils/calculatePrice";
@@ -22,23 +24,6 @@ import { LoadingSpinner } from "~/components/common/LoadingSpinner";
 import { ErrorMessage } from "~/components/common/ErrorMessage";
 import { getErrorMessage } from "~/types/error";
 import toast from "react-hot-toast";
-
-/** Separa el texto en descripción y «Guía de tallas» (a partir de ese encabezado), si existe. */
-export function splitDescription(markdown?: string | null): { descriptionMarkdown: string; sizeGuideMarkdown: string } {
-    const text = (markdown ?? "").trim();
-    const match = /^#{1,3}\s*gu[ií]a de tallas\s*$/im.exec(text);
-    if (!match) return { descriptionMarkdown: text, sizeGuideMarkdown: "" };
-    return {
-        descriptionMarkdown: text.slice(0, match.index).trim(),
-        sizeGuideMarkdown: text.slice(match.index + match[0].length).trim(),
-    };
-}
-
-/** Primer párrafo de texto plano, para el resumen junto al precio. */
-export function firstParagraph(markdown: string): string {
-    const block = markdown.split(/\n\s*\n/).find((b) => b.trim() && !/^(#|!\[|\||[-*] )/.test(b.trim()));
-    return block ? block.replace(/[*_`]/g, "").trim() : "";
-}
 
 const BLOCK_STYLES: Record<OrderBlockReason, { icon: typeof faLock; box: string }> = {
     closed: { icon: faLock, box: "bg-amber-50 border-amber-200 text-amber-900" },
@@ -57,6 +42,36 @@ export function meta() {
     ];
 }
 
+/** Texto de una sección. La guía de tallas pone la ilustración a un lado y la tabla (girada) al otro. */
+function SectionBody({ section }: { section: ProductSection }) {
+    const wrap = "min-w-0 overflow-x-auto [&_img]:max-w-full [&_img]:h-auto";
+    if (section.type !== "sizeGuide") {
+        return (
+            <div className={wrap}>
+                <MarkdownEditor key={section.id} value={section.markdown} readOnly className="border-0" />
+            </div>
+        );
+    }
+    const lines = section.markdown.split("\n");
+    const images = lines.filter((l) => /^!\[/.test(l.trim())).join("\n\n");
+    // La tabla se gira (tallas en filas): con muchas columnas no cabe en móvil sin desplazarla.
+    const rest = transposeMarkdownTable(lines.filter((l) => !/^!\[/.test(l.trim())).join("\n").trim());
+    return (
+        <div className={`grid grid-cols-1 gap-6 ${images && rest ? "md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""} md:items-start`}>
+            {images && (
+                <div className={wrap}>
+                    <MarkdownEditor key={`${section.id}-img`} value={images} readOnly className="border-0" />
+                </div>
+            )}
+            {rest && (
+                <div className={wrap}>
+                    <MarkdownEditor key={`${section.id}-rest`} value={rest} readOnly className="border-0" />
+                </div>
+            )}
+        </div>
+    );
+}
+
 export default function ProductPage() {
     const { t } = useTranslation();
     const { productId } = useParams<{ productId: string }>();
@@ -70,7 +85,7 @@ export default function ProductPage() {
     const [totalPrice, setTotalPrice] = useState(0);
     const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
     const [activeImage, setActiveImage] = useState(0);
-    const [activeTab, setActiveTab] = useState<"description" | "sizes">("description");
+    const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
 
     useEffect(() => {
         const loadProduct = async () => {
@@ -113,14 +128,12 @@ export default function ProductPage() {
         }
     }, [configuration, product]);
 
-    const { descriptionMarkdown, sizeGuideMarkdown } = splitDescription(product?.description);
-    // La guía mezcla ilustración y tabla: la ilustración va a un lado y la tabla al otro.
-    const sizeGuideLines = sizeGuideMarkdown.split("\n");
-    const sizeGuideImages = sizeGuideLines.filter((l) => /^!\[/.test(l.trim())).join("\n\n");
-    const rawSizeGuideRest = sizeGuideLines.filter((l) => !/^!\[/.test(l.trim())).join("\n").trim();
-    // La tabla se gira (tallas en filas): con 13 columnas no cabe en móvil sin desplazarla.
-    const sizeGuideRest = transposeMarkdownTable(rawSizeGuideRest);
-    const summary = product?.shortDescription || firstParagraph(descriptionMarkdown);
+    const content = useMemo(() => resolveContent(product), [product]);
+    const sections = useMemo(() => visibleSections(content), [content]);
+    const activeSection: ProductSection | undefined =
+        sections.find((s) => s.id === activeSectionId) ?? sections[0];
+    const descriptionSection = content.sections.find((s) => s.type === "description" && s.enabled);
+    const summary = product?.shortDescription || firstParagraph(descriptionSection?.markdown ?? "");
 
     const availability = orderAvailability(drop);
     const blockReason = availability.orderable ? null : availability.reason;
@@ -193,7 +206,6 @@ export default function ProductPage() {
         new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
     const images = product.images ?? [];
     const currentIndex = Math.min(activeImage, Math.max(images.length - 1, 0));
-    const hasTabs = !!sizeGuideMarkdown;
 
     return (
         <main className="flex flex-col p-3 sm:p-6 w-full max-w-7xl mx-auto">
@@ -329,6 +341,18 @@ export default function ProductPage() {
                 <div className="lg:col-start-2 lg:row-start-2 space-y-3">
                     <p className="text-3xl sm:text-4xl font-extrabold text-yambo-green-600">{formatEuro(product.basePrice)}</p>
                     {summary && <p className="text-base text-gray-700 leading-relaxed">{summary}</p>}
+                    {content.features.length > 0 && (
+                        <ul className="flex flex-wrap gap-x-6 gap-y-4 pt-2" aria-label={t("merch.features")}>
+                            {content.features.map((feature, idx) => (
+                                <li key={idx} className="flex flex-col items-center gap-2 text-center text-xs sm:text-sm text-gray-700 w-20">
+                                    <span className="w-11 h-11 rounded-full bg-yambo-green-50 text-yambo-green-600 flex items-center justify-center">
+                                        <FontAwesomeIcon icon={(FEATURE_ICONS[feature.icon] ?? FEATURE_ICONS.check).icon} className="w-5 h-5" />
+                                    </span>
+                                    {feature.label}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                 </div>
 
                 {/* Panel de pedido (fijo en escritorio). Sin pedidos, no se muestra ningún campo. */}
@@ -365,52 +389,48 @@ export default function ProductPage() {
                 )}
             </div>
 
-            {/* Pestañas: Descripción y Guía de tallas (si el texto la incluye) */}
-            {(descriptionMarkdown || sizeGuideMarkdown) && (
+            {/* Secciones de la ficha (las que el artículo tenga habilitadas) */}
+            {activeSection && (
                 <section className="mt-6 sm:mt-8">
-                    {hasTabs && (
-                        <div role="tablist" className="inline-flex max-w-full gap-1 bg-white rounded-2xl shadow-sm border border-gray-100 p-1.5 mb-4">
-                            {([
-                                { key: "description", label: t("merch.tabDescription"), icon: faFileLines },
-                                { key: "sizes", label: t("merch.tabSizeGuide"), icon: faRulerCombined },
-                            ] as const).map((tab) => (
+                    {sections.length > 1 && (
+                        <div role="tablist" className="inline-flex max-w-full gap-1 overflow-x-auto bg-white rounded-2xl shadow-sm border border-gray-100 p-1.5 mb-4">
+                            {sections.map((section) => (
                                 <button type="button"
-                                    key={tab.key}
+                                    key={section.id}
                                     role="tab"
-                                    aria-selected={activeTab === tab.key}
-                                    onClick={() => setActiveTab(tab.key)}
-                                    className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-xl text-sm sm:text-base font-semibold transition-colors ${
-                                        activeTab === tab.key
+                                    aria-selected={activeSection.id === section.id}
+                                    onClick={() => setActiveSectionId(section.id)}
+                                    className={`inline-flex shrink-0 items-center gap-2 px-4 sm:px-5 py-2 rounded-xl text-sm sm:text-base font-semibold transition-colors ${
+                                        activeSection.id === section.id
                                             ? "bg-yambo-green-600 text-white"
                                             : "text-gray-700 hover:bg-gray-50"
                                     }`}
                                 >
-                                    <FontAwesomeIcon icon={tab.icon} className="w-4 h-4" />
-                                    {tab.label}
+                                    <FontAwesomeIcon
+                                        icon={section.type === "sizeGuide" ? faRulerCombined : section.type === "custom" ? faCircleInfo : faFileLines}
+                                        className="w-4 h-4"
+                                    />
+                                    {section.title}
                                 </button>
                             ))}
                         </div>
                     )}
                     <div role="tabpanel" className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
                         <h2 className="text-xl sm:text-2xl font-extrabold font-display text-yambo-black mb-4">
-                            {activeTab === "sizes" && hasTabs ? t("merch.tabSizeGuide") : t("merch.productDescription")}
+                            {activeSection.title}
                         </h2>
-                        {activeTab === "sizes" && hasTabs ? (
-                            <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:items-start">
-                                {sizeGuideImages && (
-                                    <div className="min-w-0 overflow-x-auto [&_img]:max-w-full [&_img]:h-auto">
-                                        <MarkdownEditor key="sg-img" value={sizeGuideImages} readOnly className="border-0" />
-                                    </div>
-                                )}
-                                {sizeGuideRest && (
-                                    <div className="min-w-0 overflow-x-auto [&_img]:max-w-full [&_img]:h-auto">
-                                        <MarkdownEditor key="sg-rest" value={sizeGuideRest} readOnly className="border-0" />
-                                    </div>
-                                )}
-                            </div>
-                        ) : (
-                            <div className="min-w-0 overflow-x-auto [&_img]:max-w-full [&_img]:h-auto">
-                                <MarkdownEditor key="desc" value={descriptionMarkdown} readOnly className="border-0" />
+                        <SectionBody section={activeSection} />
+                        {activeSection.type === "description" && content.features.length > 0 && (
+                            <div className="mt-6">
+                                <h3 className="text-lg font-bold font-display text-yambo-black mb-3">{t("merch.features")}</h3>
+                                <ul className="space-y-1.5">
+                                    {content.features.map((feature, idx) => (
+                                        <li key={idx} className="flex items-center gap-2.5 text-gray-700">
+                                            <FontAwesomeIcon icon={faCheck} className="w-4 h-4 text-yambo-green-600" />
+                                            {feature.label}
+                                        </li>
+                                    ))}
+                                </ul>
                             </div>
                         )}
                     </div>

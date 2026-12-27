@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Contenido de la ficha del artículo como JSON: características y secciones
+         (descripción, guía de tallas y libres) que se pueden habilitar o no por artículo.
+         Hasta ahora la guía de tallas iba dentro de la descripción, bajo un encabezado
+         «Guía de Tallas»: se separa en su propia sección. -->
+    <changeSet id="121-product-content-column" author="cabrasky">
+        <addColumn tableName="product">
+            <column name="content" type="jsonb" defaultValue='{"version":1,"features":[],"sections":[]}'>
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="product" columnName="content"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="121-product-content-migrate" author="cabrasky">
+        <sql splitStatements="false">
+            UPDATE product p
+            SET content = jsonb_build_object(
+                    'version', 1,
+                    'features', '[]'::jsonb,
+                    'sections', CASE
+                        WHEN m.parts IS NOT NULL THEN jsonb_build_array(
+                            jsonb_build_object('id', 'descripcion', 'type', 'description', 'title', 'Descripción',
+                                               'enabled', true, 'markdown', btrim(m.parts[1], E' \r\n\t')),
+                            jsonb_build_object('id', 'guia-de-tallas', 'type', 'sizeGuide', 'title', 'Guía de tallas',
+                                               'enabled', true, 'markdown', btrim(m.parts[2], E' \r\n\t')))
+                        WHEN p.description IS NOT NULL AND btrim(p.description) &lt;&gt; '' THEN jsonb_build_array(
+                            jsonb_build_object('id', 'descripcion', 'type', 'description', 'title', 'Descripción',
+                                               'enabled', true, 'markdown', p.description))
+                        ELSE '[]'::jsonb
+                    END),
+                description = CASE WHEN m.parts IS NOT NULL THEN btrim(m.parts[1], E' \r\n\t') ELSE p.description END
+            FROM (
+                SELECT id, regexp_match(description,
+                    '^(.*?)(?:\n|^)#{1,3}[ \t]*gu[ií]a de tallas[ \t]*(?:\r?\n|$)(.*)$', 'i') AS parts
+                FROM product
+            ) m
+            WHERE m.id = p.id;
+        </sql>
+        <rollback>
+            <sql>
+                UPDATE product
+                SET description = CASE
+                    WHEN jsonb_path_exists(content, '$.sections[*] ? (@.type == "sizeGuide")')
+                    THEN coalesce(description, '') || E'\n\n## Guía de Tallas\n\n'
+                         || coalesce(jsonb_path_query_first(content, '$.sections[*] ? (@.type == "sizeGuide").markdown') #>> '{}', '')
+                    ELSE description END;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

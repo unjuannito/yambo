@@ -3,10 +3,11 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import toast from "react-hot-toast";
 import { getErrorMessage } from "~/types/error";
-import { productService, type OptionValue, type Product, type ProductOption } from "~/services/productService";
+import { productService, type OptionValue, type Product, type ProductOption, type ProductContent, type ProductSection, type ProductSectionType } from "~/services/productService";
+import { FEATURE_ICONS, MAX_FEATURES, MAX_SECTIONS, SIZE_TABLE_TEMPLATE, emptyContent, newSection, resolveContent } from "~/utils/productContent";
 import { familyProductService, type FamilyProduct } from "~/services/familyProductService";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faTrash, faGripVertical, faArrowUp, faArrowDown, faArrowLeft } from "@fortawesome/free-solid-svg-icons";
+import { faTrash, faGripVertical, faArrowUp, faArrowDown, faArrowLeft, faPlus, faTableCells } from "@fortawesome/free-solid-svg-icons";
 import FileUploader from "~/components/common/FileUploader";
 import InputComponent from "~/components/common/forms/InputComponent";
 import SelectComponent from "~/components/common/forms/SelectComponent";
@@ -194,6 +195,8 @@ function emptyProduct(): Product {
         images: [],
         description: "",
         shortDescription: "",
+        // Un artículo nuevo arranca solo con la descripción: la guía de tallas y demás se añaden si hacen falta.
+        content: { ...emptyContent(), sections: [newSection("description")] },
     };
 }
 
@@ -288,7 +291,7 @@ export default function ProductEditor({ mode, productId }: ProductEditorProps) {
                         throw new Error("Missing productId for edit mode");
                     }
                     const productToEdit = await productService.getProductById(productId);
-                    setProduct(productToEdit);
+                    setProduct({ ...productToEdit, content: resolveContent(productToEdit) });
                     setJsonInput("");
                     setJsonError("");
                     return;
@@ -305,6 +308,48 @@ export default function ProductEditor({ mode, productId }: ProductEditorProps) {
 
         loadProducts();
     }, [isEditing, navigate, productId]);
+
+    // ── Contenido de la ficha (características y secciones) ──
+    const content: ProductContent = product.content ?? emptyContent();
+    const [editorRevision, setEditorRevision] = useState<Record<string, number>>({});
+
+    const updateContent = (updater: (current: ProductContent) => ProductContent) => {
+        setProduct((prev) => ({ ...prev, content: updater(prev.content ?? emptyContent()) }));
+    };
+
+    const updateSection = (id: string, updates: Partial<ProductSection>) =>
+        updateContent((c) => ({ ...c, sections: c.sections.map((sec) => (sec.id === id ? { ...sec, ...updates } : sec)) }));
+
+    const moveSection = (index: number, direction: -1 | 1) =>
+        updateContent((c) => {
+            const target = index + direction;
+            if (target < 0 || target >= c.sections.length) return c;
+            return { ...c, sections: arrayMove(c.sections, index, target) };
+        });
+
+    const removeSection = (id: string) =>
+        updateContent((c) => ({ ...c, sections: c.sections.filter((sec) => sec.id !== id) }));
+
+    const addSection = (type: ProductSectionType) =>
+        updateContent((c) => (c.sections.length >= MAX_SECTIONS ? c : { ...c, sections: [...c.sections, newSection(type)] }));
+
+    const insertSizeTemplate = (section: ProductSection) => {
+        const base = section.markdown.trim();
+        updateSection(section.id, { markdown: base ? `${base}\n\n${SIZE_TABLE_TEMPLATE}` : SIZE_TABLE_TEMPLATE });
+        // El editor markdown no es controlado: se remonta para mostrar el texto nuevo.
+        setEditorRevision((prev) => ({ ...prev, [section.id]: (prev[section.id] ?? 0) + 1 }));
+    };
+
+    const addFeature = () =>
+        updateContent((c) => (c.features.length >= MAX_FEATURES ? c : { ...c, features: [...c.features, { icon: "check", label: "" }] }));
+
+    const updateFeature = (index: number, updates: Partial<ProductContent["features"][number]>) =>
+        updateContent((c) => ({ ...c, features: c.features.map((feat, i) => (i === index ? { ...feat, ...updates } : feat)) }));
+
+    const removeFeature = (index: number) =>
+        updateContent((c) => ({ ...c, features: c.features.filter((_, i) => i !== index) }));
+
+    const hasSectionOfType = (type: ProductSectionType) => content.sections.some((sec) => sec.type === type);
 
     const addOption = () => {
         setProduct({
@@ -468,6 +513,15 @@ export default function ProductEditor({ mode, productId }: ProductEditorProps) {
     };
 
     const saveProduct = async () => {
+        if (!product.name.trim()) {
+            toast.error(t('productEditor.nameRequired'));
+            return;
+        }
+        // La BD exige colección: sin ella el guardado fallaba con un error genérico.
+        if (!normalizeOptionalId(product.familyProductId)) {
+            toast.error(t('productEditor.collectionRequired'));
+            return;
+        }
         try {
             setSaving(true);
 
@@ -483,8 +537,8 @@ export default function ProductEditor({ mode, productId }: ProductEditorProps) {
                     options: product.options,
                     basePrice: product.basePrice,
                     familyProductId: normalizeOptionalId(product.familyProductId),
-                    description: product.description,
                     shortDescription: product.shortDescription,
+                    content: product.content,
                 };
 
                 await productService.updateProduct(productId, productData);
@@ -499,8 +553,8 @@ export default function ProductEditor({ mode, productId }: ProductEditorProps) {
                 basePrice: product.basePrice,
                 options: product.options.map(normalizeOption),
                 images: product.images,
-                description: product.description,
                 shortDescription: product.shortDescription,
+                content: product.content,
             });
 
             toast.success("Producto guardado exitosamente");
@@ -525,28 +579,41 @@ export default function ProductEditor({ mode, productId }: ProductEditorProps) {
     }
 
     return (
-        <div className="container mx-auto px-4 py-8">
-            <div className="mb-6">
-                <ButtonComponent
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => navigate("/mi-espacio/articulos")}
-                >
-                    <span className="inline-flex items-center gap-1.5">
-                        <FontAwesomeIcon icon={faArrowLeft} className="w-3 h-3" />
-                        {t('productEditor.backToProducts')}
-                    </span>
-                </ButtonComponent>
+        <div className="container mx-auto px-4 pb-10">
+            {/* Barra de acciones fija: guardar siempre a mano */}
+            <div className="sticky top-0 z-20 -mx-4 mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 bg-white/90 px-4 py-3 backdrop-blur">
+                <div className="min-w-0">
+                    <ButtonComponent
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => navigate("/mi-espacio/articulos")}
+                    >
+                        <span className="inline-flex items-center gap-1.5">
+                            <FontAwesomeIcon icon={faArrowLeft} className="w-3 h-3" />
+                            {t('productEditor.backToProducts')}
+                        </span>
+                    </ButtonComponent>
+                    <h1 className="text-xl sm:text-2xl font-extrabold font-display text-yambo-black truncate">
+                        {isEditing ? t('productEditor.editProduct') : t('productEditor.createNewProduct')}
+                    </h1>
+                    <p className="text-sm text-gray-400">
+                        {isEditing ? t('productEditor.editProductDesc') : t('productEditor.createProductDesc')}
+                        {" · "}
+                        <span className="text-red-500">*</span> {t('productEditor.requiredHint')}
+                    </p>
+                </div>
+                <div className="flex items-center gap-2">
+                    <ButtonComponent variant="neutral" onClick={() => navigate("/mi-espacio/articulos")}>
+                        {t('productEditor.cancel')}
+                    </ButtonComponent>
+                    <ButtonComponent variant="primary" onClick={saveProduct} isLoading={saving}>
+                        {isEditing ? t('productEditor.saveChanges') : t('productEditor.createProduct')}
+                    </ButtonComponent>
+                </div>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6">
-                <h1 className="text-2xl font-extrabold font-display text-yambo-black mb-2">{isEditing ? t('productEditor.editProduct') : t('productEditor.createNewProduct')}</h1>
-                <p className="text-gray-400">
-                    {isEditing ? t('productEditor.editProductDesc') : t('productEditor.createProductDesc')}
-                </p>
-            </div>
-
-            <div className="grid lg:grid-cols-2 gap-6">
+            <div className="grid items-start gap-6 lg:grid-cols-2">
+                {/* Columna izquierda: lo que define y se ve del artículo */}
                 <div className="space-y-6">
                     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                         <h2 className="text-xl font-bold font-display text-yambo-black mb-4">{t('productEditor.productDetails')}</h2>
@@ -554,6 +621,7 @@ export default function ProductEditor({ mode, productId }: ProductEditorProps) {
                             <InputComponent
                                 label={t('productEditor.productName')}
                                 type="text"
+                                required
                                 value={product.name}
                                 onChange={(e) => setProduct({ ...product, name: e.target.value })}
                                 placeholder="ej. Sudadera Jamboloco 2025"
@@ -561,6 +629,7 @@ export default function ProductEditor({ mode, productId }: ProductEditorProps) {
 
                             <SelectComponent
                                 label={t('productEditor.collection')}
+                                required
                                 value={product.familyProductId || ""}
                                 onChange={(e) =>
                                     setProduct({
@@ -569,56 +638,45 @@ export default function ProductEditor({ mode, productId }: ProductEditorProps) {
                                     })
                                 }
                                 options={[
-                                    { value: "", label: "Sin colección" },
-                                    ...familyProducts.map((family) => ({ value: family.id, label: family.name })),
+                                    { value: "", label: t('productEditor.selectCollection') },
+                                    ...familyProducts.map((family) => ({
+                                        value: family.id,
+                                        label: family.status === "DRAFT" ? `${family.name} (${t('productEditor.draftTag')})` : family.name,
+                                    })),
                                 ]}
                             />
 
                             <InputComponent
                                 label={t('productEditor.basePrice')}
                                 type="number"
+                                required
+                                min={0}
+                                step="0.01"
                                 value={product.basePrice}
                                 onChange={(e) => setProduct({ ...product, basePrice: parseFloat(e.target.value) || 0 })}
                                 placeholder="0"
                             />
 
-                            <CheckboxComponent
-                                label={t('productEditor.active')}
-                                variantType="toggle"
-                                variant="right"
-                                checked={product.active}
-                                disabled={!isEditing}
-                                onChange={(e) => {
-                                    if (!isEditing) return;
-                                    setProduct({ ...product, active: e.target.checked });
-                                }}
-                            />
+                            <div>
+                                <CheckboxComponent
+                                    label={t('productEditor.active')}
+                                    variantType="toggle"
+                                    variant="right"
+                                    checked={product.active}
+                                    disabled={!isEditing}
+                                    onChange={(e) => {
+                                        if (!isEditing) return;
+                                        setProduct({ ...product, active: e.target.checked });
+                                    }}
+                                />
+                                {!isEditing && <p className="mt-1 text-xs text-gray-400">{t('productEditor.activeNewHint')}</p>}
+                            </div>
                         </div>
                     </div>
 
                     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-                        <h2 className="text-xl font-bold font-display text-yambo-black mb-4">{t('productEditor.productDescription')}</h2>
-                        <div className="mb-4">
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Descripción corta</label>
-                            <textarea
-                                value={product.shortDescription || ""}
-                                onChange={(e) => setProduct({ ...product, shortDescription: e.target.value })}
-                                placeholder="Breve resumen visible en la página del producto"
-                                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-yambo-green-500 focus:ring-1 focus:ring-yambo-green-500/50 resize-y"
-                                rows={2}
-                                maxLength={300}
-                            />
-                            <p className="text-xs text-gray-400 text-right mt-1">{(product.shortDescription || '').length}/300</p>
-                        </div>
-                        <MarkdownEditor
-                            value={product.description || ""}
-                            onChange={(value) => setProduct({ ...product, description: value })}
-                            className="min-h-[200px] border border-gray-200 rounded-xl"
-                        />
-                    </div>
-
-                    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-                        <h2 className="text-xl font-bold font-display text-yambo-black mb-4">{t('productEditor.productImages')}</h2>
+                        <h2 className="text-xl font-bold font-display text-yambo-black mb-1">{t('productEditor.productImages')}</h2>
+                        <p className="text-sm text-gray-400 mb-4">{t('productEditor.imagesHelp')}</p>
                         <FileUploader
                             multiple
                             label={t('productEditor.dragOrClickToUpload')}
@@ -655,6 +713,183 @@ export default function ProductEditor({ mode, productId }: ProductEditorProps) {
                         )}
                     </div>
 
+                    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                        <h2 className="text-xl font-bold font-display text-yambo-black mb-4">{t('productEditor.summaryAndFeatures')}</h2>
+                        <div className="mb-6">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">{t('productEditor.shortDescription')}</label>
+                            <textarea
+                                value={product.shortDescription || ""}
+                                onChange={(e) => setProduct({ ...product, shortDescription: e.target.value })}
+                                placeholder={t('productEditor.shortDescriptionPlaceholder')}
+                                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-yambo-green-500 focus:ring-1 focus:ring-yambo-green-500/50 resize-y"
+                                rows={3}
+                                maxLength={300}
+                            />
+                            <div className="flex justify-between gap-3 text-xs text-gray-400 mt-1">
+                                <span>{t('productEditor.shortDescriptionHelp')}</span>
+                                <span className="shrink-0">{(product.shortDescription || '').length}/300</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div className="flex items-center justify-between mb-1">
+                                <h3 className="text-sm font-medium text-gray-700">{t('productEditor.featuresTitle')}</h3>
+                                <ButtonComponent
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={addFeature}
+                                    disabled={content.features.length >= MAX_FEATURES}
+                                >
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <FontAwesomeIcon icon={faPlus} className="w-3 h-3" />
+                                        {t('productEditor.addFeature')}
+                                    </span>
+                                </ButtonComponent>
+                            </div>
+                            <p className="text-xs text-gray-400 mb-3">{t('productEditor.featuresHelp', { max: MAX_FEATURES })}</p>
+                            <div className="space-y-2">
+                                {content.features.map((feature, index) => (
+                                    <div key={index} className="flex items-center gap-2">
+                                        <span className="w-9 h-9 shrink-0 rounded-full bg-yambo-green-50 text-yambo-green-600 flex items-center justify-center">
+                                            <FontAwesomeIcon icon={(FEATURE_ICONS[feature.icon] ?? FEATURE_ICONS.check).icon} className="w-4 h-4" />
+                                        </span>
+                                        <select
+                                            value={feature.icon}
+                                            onChange={(e) => updateFeature(index, { icon: e.target.value })}
+                                            aria-label={t('productEditor.featureIcon')}
+                                            className="w-32 shrink-0 border border-gray-200 rounded-xl px-2 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-yambo-green-300"
+                                        >
+                                            {Object.entries(FEATURE_ICONS).map(([key, def]) => (
+                                                <option key={key} value={key}>{def.label}</option>
+                                            ))}
+                                        </select>
+                                        <input
+                                            type="text"
+                                            value={feature.label}
+                                            maxLength={40}
+                                            onChange={(e) => updateFeature(index, { label: e.target.value })}
+                                            placeholder={t('productEditor.featurePlaceholder')}
+                                            aria-label={t('productEditor.featureLabel')}
+                                            className="min-w-0 flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-yambo-green-300"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => removeFeature(index)}
+                                            className="p-2 text-gray-300 hover:text-red-500"
+                                            aria-label={t('common.delete')}
+                                        >
+                                            <FontAwesomeIcon icon={faTrash} className="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                ))}
+                                {content.features.length === 0 && (
+                                    <p className="text-sm text-gray-400 py-2">{t('productEditor.noFeatures')}</p>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Columna derecha: secciones de la ficha, cada artículo con las que necesite */}
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                    <h2 className="text-xl font-bold font-display text-yambo-black mb-1">{t('productEditor.sectionsTitle')}</h2>
+                    <p className="text-sm text-gray-400 mb-4">{t('productEditor.sectionsHelp')}</p>
+
+                    <div className="space-y-4">
+                        {content.sections.map((section, index) => (
+                            <div key={section.id} className={`rounded-2xl border p-4 ${section.enabled ? "border-gray-200" : "border-dashed border-gray-200 bg-gray-50/60"}`}>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <input
+                                        type="text"
+                                        value={section.title}
+                                        maxLength={60}
+                                        onChange={(e) => updateSection(section.id, { title: e.target.value })}
+                                        placeholder={t('productEditor.sectionTitlePlaceholder')}
+                                        aria-label={t('productEditor.sectionTitle')}
+                                        className="min-w-0 flex-1 border border-gray-200 rounded-xl px-3 py-1.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-yambo-green-300"
+                                    />
+                                    <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-500">
+                                        {t(`productEditor.sectionType.${section.type}`)}
+                                    </span>
+                                    <button type="button" onClick={() => moveSection(index, -1)} disabled={index === 0}
+                                        className="p-1 text-gray-300 hover:text-gray-500 disabled:opacity-30 disabled:cursor-not-allowed" title={t('productEditor.moveUp')}>
+                                        <FontAwesomeIcon icon={faArrowUp} className="w-4 h-4" />
+                                    </button>
+                                    <button type="button" onClick={() => moveSection(index, 1)} disabled={index === content.sections.length - 1}
+                                        className="p-1 text-gray-300 hover:text-gray-500 disabled:opacity-30 disabled:cursor-not-allowed" title={t('productEditor.moveDown')}>
+                                        <FontAwesomeIcon icon={faArrowDown} className="w-4 h-4" />
+                                    </button>
+                                    <button type="button" onClick={() => removeSection(section.id)}
+                                        className="p-1 text-gray-300 hover:text-red-500" title={t('productEditor.removeSection')}>
+                                        <FontAwesomeIcon icon={faTrash} className="w-4 h-4" />
+                                    </button>
+                                </div>
+                                <div className="mt-3">
+                                    <CheckboxComponent
+                                        label={t('productEditor.sectionShow')}
+                                        variantType="toggle"
+                                        variant="right"
+                                        checked={section.enabled}
+                                        onChange={(e) => updateSection(section.id, { enabled: e.target.checked })}
+                                    />
+                                </div>
+
+                                {section.enabled ? (
+                                    <div className="mt-3">
+                                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                            <p className="text-xs text-gray-400">{t(`productEditor.sectionHint.${section.type}`)}</p>
+                                            {section.type === "sizeGuide" && (
+                                                <ButtonComponent variant="secondary" size="sm" onClick={() => insertSizeTemplate(section)}>
+                                                    <span className="inline-flex items-center gap-1.5">
+                                                        <FontAwesomeIcon icon={faTableCells} className="w-3 h-3" />
+                                                        {t('productEditor.insertSizeTemplate')}
+                                                    </span>
+                                                </ButtonComponent>
+                                            )}
+                                        </div>
+                                        <div className="min-w-0 overflow-x-auto [&_img]:max-w-full [&_img]:h-auto [&_img]:max-h-64 [&_img]:object-contain">
+                                            <MarkdownEditor
+                                                key={`${section.id}-${editorRevision[section.id] ?? 0}`}
+                                                value={section.markdown}
+                                                onChange={(value) => updateSection(section.id, { markdown: value })}
+                                                className="min-h-[160px] border border-gray-200 rounded-xl"
+                                            />
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <p className="mt-3 text-sm text-gray-400">{t('productEditor.sectionHidden')}</p>
+                                )}
+                            </div>
+                        ))}
+
+                        {content.sections.length === 0 && (
+                            <p className="text-sm text-gray-400 text-center py-4">{t('productEditor.noSections')}</p>
+                        )}
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap gap-2">
+                        {!hasSectionOfType("description") && (
+                            <ButtonComponent variant="secondary" size="sm" onClick={() => addSection("description")}>
+                                + {t('productEditor.sectionType.description')}
+                            </ButtonComponent>
+                        )}
+                        {!hasSectionOfType("sizeGuide") && (
+                            <ButtonComponent variant="secondary" size="sm" onClick={() => addSection("sizeGuide")}>
+                                + {t('productEditor.sectionType.sizeGuide')}
+                            </ButtonComponent>
+                        )}
+                        <ButtonComponent variant="secondary" size="sm" onClick={() => addSection("custom")}
+                            disabled={content.sections.length >= MAX_SECTIONS}>
+                            + {t('productEditor.addCustomSection')}
+                        </ButtonComponent>
+                    </div>
+                    {content.sections.length >= MAX_SECTIONS && (
+                        <p className="mt-2 text-xs text-amber-700">{t('productEditor.sectionsLimit', { max: MAX_SECTIONS })}</p>
+                    )}
+                </div>
+            </div>
+
+            <div className="mt-6">
                     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="text-xl font-bold font-display text-yambo-black">{t('productEditor.productOptions')}</h2>
@@ -837,17 +1072,6 @@ export default function ProductEditor({ mode, productId }: ProductEditorProps) {
                             </SortableContext>
                         </DndContext>
                     </div>
-
-                    <ButtonComponent
-                        variant="primary"
-                        size="lg"
-                        onClick={saveProduct}
-                        isLoading={saving}
-                        className="w-full"
-                    >
-                        {isEditing ? t('productEditor.saveChanges') : t('productEditor.createProduct')}
-                    </ButtonComponent>
-                </div>
             </div>
         </div>
     );
